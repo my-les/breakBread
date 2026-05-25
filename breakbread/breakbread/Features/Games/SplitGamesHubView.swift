@@ -101,10 +101,13 @@ struct SplitGamesHubView: View {
                     Text(title)
                         .font(BBFont.bodyBold)
                         .foregroundStyle(BBColor.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(description)
                         .font(BBFont.caption)
                         .foregroundStyle(BBColor.secondaryText)
+                        .multilineTextAlignment(.leading)
                         .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 Spacer()

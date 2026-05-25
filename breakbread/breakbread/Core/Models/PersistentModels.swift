@@ -13,6 +13,13 @@ class SavedSplit {
     var createdAt: Date
     var lineItemsJSON: Data?
     var membersJSON: Data?
+    var payerMemberID: UUID?
+    var subtotal: Double = 0
+    var tax: Double = 0
+    var fees: Double = 0
+    var requestStatusesJSON: Data?
+    var memberTotalsJSON: Data?
+    var preferredRequestMethod: String?
 
     init(
         id: UUID = UUID(),
@@ -22,7 +29,12 @@ class SavedSplit {
         tipPercent: Double = 20,
         memberCount: Int = 1,
         userShare: Double = 0,
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        payerMemberID: UUID? = nil,
+        subtotal: Double = 0,
+        tax: Double = 0,
+        fees: Double = 0,
+        preferredRequestMethod: String? = nil
     ) {
         self.id = id
         self.restaurantName = restaurantName
@@ -32,6 +44,11 @@ class SavedSplit {
         self.memberCount = memberCount
         self.userShare = userShare
         self.createdAt = createdAt
+        self.payerMemberID = payerMemberID
+        self.subtotal = subtotal
+        self.tax = tax
+        self.fees = fees
+        self.preferredRequestMethod = preferredRequestMethod
     }
 
     func setLineItems(_ items: [LineItem]) {
@@ -50,6 +67,55 @@ class SavedSplit {
     func getMembers() -> [PartyMember] {
         guard let data = membersJSON else { return [] }
         return (try? JSONDecoder().decode([PartyMember].self, from: data)) ?? []
+    }
+
+    func setRequestStatuses(_ statuses: [UUID: PaymentRequestStatus]) {
+        let raw = Dictionary(uniqueKeysWithValues: statuses.map { ($0.key.uuidString, $0.value.rawValue) })
+        requestStatusesJSON = try? JSONEncoder().encode(raw)
+    }
+
+    func getRequestStatuses() -> [UUID: PaymentRequestStatus] {
+        guard let data = requestStatusesJSON,
+              let raw = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        var result: [UUID: PaymentRequestStatus] = [:]
+        for (key, value) in raw {
+            guard let id = UUID(uuidString: key),
+                  let status = PaymentRequestStatus(rawValue: value) else { continue }
+            result[id] = status
+        }
+        return result
+    }
+
+    func setMemberTotals(_ totals: [UUID: Double]) {
+        let raw = Dictionary(uniqueKeysWithValues: totals.map { ($0.key.uuidString, $0.value) })
+        memberTotalsJSON = try? JSONEncoder().encode(raw)
+    }
+
+    func getMemberTotals() -> [UUID: Double] {
+        guard let data = memberTotalsJSON,
+              let raw = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
+        var result: [UUID: Double] = [:]
+        for (key, value) in raw {
+            if let id = UUID(uuidString: key) {
+                result[id] = value
+            }
+        }
+        return result
+    }
+
+    func hasPendingSettlements() -> Bool {
+        let totals = getMemberTotals()
+        guard !totals.isEmpty else { return false }
+        let statuses = getRequestStatuses()
+        return totals.keys.contains { statuses[$0] != .paid }
+    }
+
+    func settledRecipientCount() -> (settled: Int, total: Int) {
+        let totals = getMemberTotals()
+        guard !totals.isEmpty else { return (0, 0) }
+        let statuses = getRequestStatuses()
+        let settled = totals.keys.filter { statuses[$0] == .paid }.count
+        return (settled, totals.count)
     }
 }
 

@@ -25,7 +25,9 @@ class AppState {
         if wasAuthenticated,
            let data = UserDefaults.standard.data(forKey: Self.userKey),
            let user = try? JSONDecoder().decode(UserProfile.self, from: data) {
-            self.currentUser = user
+            var normalized = user
+            normalized.displayName = Self.normalizeDisplayName(user.displayName)
+            self.currentUser = normalized
             self.isAuthenticated = true
             self.showOnboarding = false
         } else {
@@ -36,9 +38,31 @@ class AppState {
     }
 
     func signIn(user: UserProfile) {
-        currentUser = user
+        var normalized = user
+        normalized.displayName = Self.normalizeDisplayName(user.displayName)
+        currentUser = normalized
         isAuthenticated = true
         showOnboarding = false
+        persistSession()
+    }
+
+    func signInAsGuest(displayName: String) {
+        let guestUser = UserProfile(
+            id: UserProfile.guest.id,
+            displayName: Self.normalizeDisplayName(displayName),
+            createdAt: .now
+        )
+        signIn(user: guestUser)
+    }
+
+    func updateDisplayName(_ name: String) {
+        currentUser.displayName = Self.normalizeDisplayName(name)
+        persistSession()
+    }
+
+    func updatePaymentHandles(venmoUsername: String?, cashAppUsername: String?) {
+        currentUser.venmoUsername = normalizedOptionalHandle(venmoUsername)
+        currentUser.cashAppUsername = normalizedOptionalHandle(cashAppUsername)
         persistSession()
     }
 
@@ -79,5 +103,19 @@ class AppState {
     private func clearPersistedSession() {
         UserDefaults.standard.removeObject(forKey: Self.authKey)
         UserDefaults.standard.removeObject(forKey: Self.userKey)
+    }
+
+    private static func normalizeDisplayName(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed.caseInsensitiveCompare("you") == .orderedSame {
+            return "Me"
+        }
+        return trimmed
+    }
+
+    private func normalizedOptionalHandle(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

@@ -6,6 +6,19 @@
 	<dict/>
 	<key>GOOGLE_PLACES_API_KEY</key>
 	<string></string>
+	<key>BREAKBREAD_API_BASE_URL</key>
+	<string></string>
+	<key>XAI_API_KEY</key>
+	<string></string>
+	<key>BREAKBREAD_RECEIPT_SCAN_PATH</key>
+	<string>/v1/receipts/scan</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>venmo</string>
+		<string>cashapp</string>
+		<string>cash-app</string>
+		<string>sms</string>
+	</array>
 	<key>NSContactsUsageDescription</key>
 	<string>breakbread uses your contacts to quickly add friends to your party.</string>
 	<key>NSCameraUsageDescription</key>

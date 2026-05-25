@@ -61,6 +61,7 @@ struct QuickTipView: View {
         }
         .background(BBColor.background)
         .navigationBarHidden(true)
+        .dismissKeyboardOnTap()
     }
 
     // MARK: - Bill Input

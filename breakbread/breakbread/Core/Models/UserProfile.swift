@@ -14,7 +14,7 @@ struct UserProfile: Codable, Identifiable {
 
     static let guest = UserProfile(
         id: "guest",
-        displayName: "You",
+        displayName: "Me",
         createdAt: .now
     )
 }

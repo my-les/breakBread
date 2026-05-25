@@ -225,20 +225,11 @@ struct ReceiptCaptureView: View {
         isProcessing = true
 
         do {
-            guard let cgImage = ReceiptImageData.cgImage(from: data) else {
-                await MainActor.run {
-                    isProcessing = false
-                    nav.advance(.review)
-                }
-                return
-            }
-            let result = try await OCRService.shared.processReceipt(cgImage: cgImage)
+            let result = try await ReceiptOCRPipeline.processReceiptImage(data: data)
             await MainActor.run {
-                vm.lineItems = result.lineItems
-                vm.subtotal = result.subtotal
-                vm.tax = result.tax
-                if let name = result.vendorName, vm.restaurant == nil {
-                    vm.restaurant = Restaurant(id: UUID().uuidString, name: name, address: "")
+                vm.applyOCRResult(result)
+                if result.lineItems.isEmpty {
+                    vm.ocrError = "No line items were found. Try a clearer photo or add items manually."
                 }
                 isProcessing = false
                 nav.advance(.review)
@@ -246,7 +237,10 @@ struct ReceiptCaptureView: View {
         } catch {
             await MainActor.run {
                 isProcessing = false
-                nav.advance(.review)
+                let message = error.localizedDescription
+                vm.ocrError = message
+                errorMessage = message
+                showError = true
             }
         }
     }

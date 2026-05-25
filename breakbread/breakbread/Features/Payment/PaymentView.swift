@@ -1,12 +1,18 @@
 import SwiftUI
+#if canImport(MessageUI)
+import MessageUI
+#endif
 
 struct PaymentView: View {
     @Environment(SplitFlowViewModel.self) private var vm
     @Environment(\.splitFlowNav) private var nav
+    @Environment(AppState.self) private var appState
 
     @State private var selectedMethod: RequestMethod = .venmo
     @State private var selectedPayerID: UUID?
     @State private var showReminderOptions: UUID?
+    @State private var pendingMessageCompose: PendingMessageCompose?
+    @State private var pendingShareText: String?
 
     private var payer: PartyMember? {
         vm.members.first(where: { $0.id == selectedPayerID })
@@ -46,6 +52,31 @@ struct PaymentView: View {
                     vm.setPayer(defaultPayer)
                 }
             }
+            selectedMethod = vm.preferredRequestMethod
+        }
+        #if canImport(MessageUI)
+        .sheet(item: $pendingMessageCompose) { payload in
+            MessageComposeView(recipients: payload.recipients, body: payload.body) { result in
+                if result == .sent {
+                    if let member = vm.members.first(where: { $0.id == payload.memberID }) {
+                        vm.markRequestSent(for: member)
+                    }
+                    HapticManager.success()
+                }
+                pendingMessageCompose = nil
+            }
+        }
+        #endif
+        .sheet(isPresented: Binding(
+            get: { pendingShareText != nil },
+            set: { if !$0 { pendingShareText = nil } }
+        )) {
+            if let text = pendingShareText {
+                #if canImport(UIKit)
+                ShareSheet(text: text)
+                    .presentationDetents([.medium, .large])
+                #endif
+            }
         }
     }
 
@@ -76,9 +107,10 @@ struct PaymentView: View {
                                     .font(BBFont.bodyBold)
                                     .foregroundStyle(BBColor.primaryText)
                                 Text("collecting from others")
-                                    .font(BBFont.caption)
+                                    .font(BBFont.small)
                                     .foregroundStyle(BBColor.secondaryText)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         } else {
                             Text("select payer")
                                 .font(BBFont.body)
@@ -112,7 +144,7 @@ struct PaymentView: View {
 
     private var requestMethodSection: some View {
         VStack(alignment: .leading, spacing: BBSpacing.md) {
-            Text("send requests via")
+            Text("request payment via")
                 .font(BBFont.captionBold)
                 .foregroundStyle(BBColor.secondaryText)
                 .tracking(1)
@@ -165,6 +197,10 @@ struct PaymentView: View {
                         .frame(maxWidth: .infinity)
                 }
             } else {
+                Text("tap send to text your request — mark settled once they've paid")
+                    .font(BBFont.small)
+                    .foregroundStyle(BBColor.secondaryText)
+
                 ForEach(requestRecipients) { member in
                     requestRow(member)
                 }
@@ -177,25 +213,27 @@ struct PaymentView: View {
         let amount = vm.totalForMember(member)
 
         return VStack(spacing: 0) {
-            HStack(spacing: BBSpacing.md) {
+            HStack(alignment: .center, spacing: BBSpacing.sm) {
                 BBAvatar(name: member.name, size: 36)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(member.name)
                         .font(BBFont.body)
                         .foregroundStyle(BBColor.primaryText)
+                        .lineLimit(1)
                     Text(statusLabel(status))
                         .font(BBFont.caption)
                         .foregroundStyle(statusColor(status))
                 }
-
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(CurrencyFormatter.formatShort(amount))
                     .font(BBFont.bodyBold)
                     .foregroundStyle(BBColor.primaryText)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 actionButtons(for: member, status: status)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(BBSpacing.md)
 
@@ -215,6 +253,7 @@ struct PaymentView: View {
                 sendRequest(to: member)
             }
             .font(BBFont.captionBold)
+            .lineLimit(1)
             .foregroundStyle(BBColor.onAccent)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -239,22 +278,27 @@ struct PaymentView: View {
                         }
                 }
 
-                Button("settled") {
+                Button {
                     withAnimation(.snappy(duration: 0.2)) {
                         vm.markRequestPaid(for: member)
                         ReminderService.shared.cancelReminder(for: member.name)
                     }
                     HapticManager.success()
+                } label: {
+                    Text("settled")
+                        .font(BBFont.captionBold)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(BBColor.primaryText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(BBColor.background)
+                        .clipShape(Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(BBColor.border, lineWidth: 1)
+                        }
                 }
-                .font(BBFont.captionBold)
-                .foregroundStyle(BBColor.primaryText)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(BBColor.background)
-                .clipShape(Capsule())
-                .overlay {
-                    Capsule().strokeBorder(BBColor.border, lineWidth: 1)
-                }
+                .accessibilityLabel("mark settled")
             }
 
         case .paid:
@@ -319,6 +363,7 @@ struct PaymentView: View {
             Divider()
             BBButton(title: allSettled ? "done — all settled!" : "finish", isDisabled: selectedPayerID == nil) {
                 HapticManager.success()
+                vm.preferredRequestMethod = selectedMethod
                 ReminderService.shared.cancelAllReminders()
                 nav.advance(.confirmation)
             }
@@ -348,23 +393,56 @@ struct PaymentView: View {
 
     private func sendRequest(to member: PartyMember) {
         let amount = vm.totalForMember(member)
-        let note = "breakbread split — \(vm.restaurant?.name ?? "dinner")"
+        let payerDisplayName = payer?.name ?? appState.currentUser.displayName
+        let handles = payerPaymentHandles()
+        let message = PaymentService.shared.paymentRequestMessage(
+            recipientName: member.name,
+            amount: amount,
+            payerName: payerDisplayName,
+            method: selectedMethod,
+            restaurantName: vm.restaurant?.name,
+            payerVenmo: handles.venmo,
+            payerCashApp: handles.cashApp
+        )
 
-        switch selectedMethod {
-        case .venmo:
-            let username = member.name.replacingOccurrences(of: " ", with: "").lowercased()
-            PaymentService.shared.openVenmo(username: username, amount: amount, note: note)
-        case .cashApp:
-            let username = "$" + member.name.replacingOccurrences(of: " ", with: "").lowercased()
-            PaymentService.shared.openCashApp(username: username, amount: amount)
-        case .iMessage:
-            PaymentService.shared.openIMessage(amount: amount, note: note)
-        case .other:
-            PaymentService.shared.shareRequest(amount: amount, note: note)
+        let action = PaymentService.shared.deliverPaymentRequest(
+            message: message,
+            recipientPhone: member.phoneNumber
+        )
+
+        switch action {
+        case .composeMessage(let recipients, let body):
+            pendingMessageCompose = PendingMessageCompose(
+                memberID: member.id,
+                recipients: recipients,
+                body: body
+            )
+        case .shareText(let text):
+            pendingShareText = text
+            vm.markRequestSent(for: member)
+            HapticManager.tap()
+        case .openedMessagesApp:
+            vm.markRequestSent(for: member)
+            HapticManager.tap()
         }
 
-        vm.markRequestSent(for: member)
-        HapticManager.tap()
+    }
+
+    private struct PendingMessageCompose: Identifiable {
+        let id = UUID()
+        let memberID: UUID
+        let recipients: [String]
+        let body: String
+    }
+
+    private func payerPaymentHandles() -> (venmo: String?, cashApp: String?) {
+        guard let payer else {
+            return (appState.currentUser.venmoUsername, appState.currentUser.cashAppUsername)
+        }
+        if payer.isCurrentUser {
+            return (appState.currentUser.venmoUsername, appState.currentUser.cashAppUsername)
+        }
+        return (payer.venmoUsername, payer.cashAppUsername)
     }
 }
 

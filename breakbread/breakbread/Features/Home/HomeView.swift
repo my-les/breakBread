@@ -3,6 +3,7 @@ import SwiftData
 
 struct HomeView: View {
     @Environment(Router.self) private var router
+    @Environment(AppState.self) private var appState
     @State private var splitVM = SplitFlowViewModel()
     @State private var showingSplitFlow = false
     @Query(sort: \SavedSplit.createdAt, order: .reverse, animation: .default)
@@ -14,9 +15,9 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: BBSpacing.xl) {
                 header
-                recentSplitsSection
-                quickStartSection
                 savedPartiesSection
+                quickStartSection
+                recentSplitsSection
             }
             .padding(.horizontal, BBSpacing.lg)
             .padding(.bottom, BBSpacing.xxl)
@@ -25,6 +26,9 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showingSplitFlow) {
             SplitFlowView()
                 .environment(splitVM)
+        }
+        .onAppear {
+            splitVM.syncCurrentUserName(appState.currentUser.displayName)
         }
     }
 
@@ -38,7 +42,7 @@ struct HomeView: View {
 
             Spacer()
 
-            ShareLink(item: "Split bills with friends — fast. Check out breakbread. https://apps.apple.com/app/breakbread") {
+            ShareLink(item: "Split bills with friends — fast. Check out breakbread. https://apps.apple.com/us/app/breakbread/id6762734515") {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(BBColor.primaryText)
@@ -54,12 +58,14 @@ struct HomeView: View {
             BBButton(title: "split a bill") {
                 HapticManager.tap()
                 splitVM.reset()
+                splitVM.syncCurrentUserName(appState.currentUser.displayName)
                 showingSplitFlow = true
             }
 
             HStack(spacing: BBSpacing.sm) {
                 quickAction(icon: "divide", label: "even split") {
                     splitVM.reset()
+                    splitVM.syncCurrentUserName(appState.currentUser.displayName)
                     splitVM.currentStep = .splitEven
                     splitVM.isQuickTipFlow = true
                     showingSplitFlow = true
@@ -67,6 +73,7 @@ struct HomeView: View {
 
                 quickAction(icon: "percent", label: "quick tip") {
                     splitVM.reset()
+                    splitVM.syncCurrentUserName(appState.currentUser.displayName)
                     splitVM.currentStep = .quickTip
                     showingSplitFlow = true
                 }
@@ -119,34 +126,42 @@ struct HomeView: View {
                 }
             } else {
                 ForEach(recentSplits) { split in
-                    recentSplitRow(
-                        name: split.restaurantName ?? "Split",
-                        amount: split.total,
-                        date: split.createdAt.formatted(.dateTime.month(.abbreviated).day())
-                    )
+                    recentSplitRow(split)
                 }
             }
         }
     }
 
-    private func recentSplitRow(name: String, amount: Double, date: String) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
+    private func recentSplitRow(_ split: SavedSplit) -> some View {
+        Button {
+            router.push(.splitDetail(split.id))
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(split.restaurantName ?? "Split")
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                    HStack(spacing: BBSpacing.xs) {
+                        Text(split.createdAt.formatted(.dateTime.month(.abbreviated).day()))
+                            .font(BBFont.caption)
+                            .foregroundStyle(BBColor.secondaryText)
+                        if split.hasPendingSettlements() {
+                            Text("· pending")
+                                .font(BBFont.caption)
+                                .foregroundStyle(BBColor.accent)
+                        }
+                    }
+                }
+                Spacer()
+                Text(CurrencyFormatter.formatShort(split.total))
                     .font(BBFont.bodyBold)
                     .foregroundStyle(BBColor.primaryText)
-                Text(date)
-                    .font(BBFont.caption)
-                    .foregroundStyle(BBColor.secondaryText)
             }
-            Spacer()
-            Text(CurrencyFormatter.formatShort(amount))
-                .font(BBFont.bodyBold)
-                .foregroundStyle(BBColor.primaryText)
+            .padding(BBSpacing.md)
+            .background(BBColor.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
         }
-        .padding(BBSpacing.md)
-        .background(BBColor.cardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+        .buttonStyle(.plain)
     }
 
     private var recentSplits: [SavedSplit] { Array(savedSplits.prefix(3)) }
@@ -205,6 +220,7 @@ struct HomeView: View {
 
         return Button {
             splitVM.reset()
+            splitVM.syncCurrentUserName(appState.currentUser.displayName)
             splitVM.members = members
             splitVM.partyCount = max(2, members.count)
             splitVM.currentStep = .scan
@@ -233,5 +249,6 @@ struct HomeView: View {
 #Preview {
     HomeView()
         .environment(Router())
+        .environment(AppState())
         .modelContainer(for: SavedSplit.self, inMemory: true)
 }

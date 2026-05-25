@@ -5,11 +5,12 @@ struct OnboardingView: View {
     @Environment(AppState.self) private var appState
     @State private var currentPage = 0
     @State private var signInError: String?
+    @State private var displayName = ""
 
     private let pages: [(icon: String, title: String, subtitle: String)] = [
         ("doc.text.viewfinder", "scan your receipt", "snap a photo and we'll itemize it instantly"),
         ("person.2.fill", "split with friends", "assign items to each person — fair and square"),
-        ("paperplane.fill", "send requests", "collect from friends via venmo, cash app, or imessage"),
+        ("paperplane.fill", "send requests", "collect from friends via venmo, cash app, zelle, and more"),
     ]
 
     var body: some View {
@@ -33,6 +34,12 @@ struct OnboardingView: View {
             Spacer()
 
             VStack(spacing: BBSpacing.md) {
+                BBInputField(
+                    label: "YOUR NAME OR NICKNAME",
+                    text: $displayName,
+                    placeholder: "e.g. Mylo"
+                )
+
                 SignInWithAppleButton(.signIn) { request in
                     request.requestedScopes = [.email, .fullName]
                 } onCompletion: { result in
@@ -43,10 +50,11 @@ struct OnboardingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
 
                 Button("continue as guest") {
-                    appState.signIn(user: .guest)
+                    appState.signInAsGuest(displayName: displayName)
                 }
                 .font(BBFont.body)
                 .foregroundStyle(BBColor.secondaryText)
+                .disabled(trimmedDisplayName.isEmpty)
 
                 if let signInError {
                     Text(signInError)
@@ -59,6 +67,10 @@ struct OnboardingView: View {
             .padding(.bottom, BBSpacing.xxl)
         }
         .background(BBColor.background)
+    }
+
+    private var trimmedDisplayName: String {
+        displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func onboardingPage(_ page: (icon: String, title: String, subtitle: String)) -> some View {
@@ -92,13 +104,18 @@ struct OnboardingView: View {
                 let name = [givenName, familyName]
                     .compactMap { $0 }
                     .joined(separator: " ")
+                let resolvedName = trimmedDisplayName.isEmpty ? name : trimmedDisplayName
 
                 let user = UserProfile(
                     id: credential.user,
-                    displayName: name.isEmpty ? "User" : name,
+                    displayName: resolvedName,
                     email: credential.email,
                     createdAt: .now
                 )
+                if resolvedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    signInError = "add a name or nickname to continue"
+                    return
+                }
                 appState.signIn(user: user)
             }
 

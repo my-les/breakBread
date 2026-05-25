@@ -3,6 +3,7 @@ import SwiftData
 
 struct SplitHistoryView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(Router.self) private var router
     @Query(sort: \SavedSplit.createdAt, order: .reverse) private var splits: [SavedSplit]
     @State private var searchText = ""
 
@@ -62,44 +63,53 @@ struct SplitHistoryView: View {
     }
 
     private func splitRow(_ split: SavedSplit) -> some View {
-        HStack(spacing: BBSpacing.md) {
-            RoundedRectangle(cornerRadius: BBRadius.sm)
-                .fill(BBColor.cardSurface)
-                .frame(width: 44, height: 44)
-                .overlay {
-                    Image(systemName: "receipt")
-                        .font(.system(size: 18))
-                        .foregroundStyle(BBColor.secondaryText)
-                }
+        Button {
+            router.push(.splitDetail(split.id))
+        } label: {
+            HStack(spacing: BBSpacing.md) {
+                RoundedRectangle(cornerRadius: BBRadius.sm)
+                    .fill(BBColor.cardSurface)
+                    .frame(width: 44, height: 44)
+                    .overlay {
+                        Image(systemName: "receipt")
+                            .font(.system(size: 18))
+                            .foregroundStyle(BBColor.secondaryText)
+                    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(split.restaurantName ?? "Split")
-                    .font(BBFont.bodyBold)
-                    .foregroundStyle(BBColor.primaryText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(split.restaurantName ?? "Split")
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
 
-                HStack(spacing: BBSpacing.xs) {
-                    Text("\(split.memberCount) people")
-                    Text("·")
-                    Text(split.createdAt.formatted(.dateTime.month(.abbreviated).day()))
-                }
-                .font(BBFont.caption)
-                .foregroundStyle(BBColor.secondaryText)
-            }
-
-            Spacer()
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(CurrencyFormatter.formatShort(split.total))
-                    .font(BBFont.bodyBold)
-                    .foregroundStyle(BBColor.primaryText)
-                Text("you: \(CurrencyFormatter.formatShort(split.userShare))")
+                    HStack(spacing: BBSpacing.xs) {
+                        Text("\(split.memberCount) people")
+                        Text("·")
+                        Text(split.createdAt.formatted(.dateTime.month(.abbreviated).day()))
+                        if split.hasPendingSettlements() {
+                            Text("· pending")
+                                .foregroundStyle(BBColor.accent)
+                        }
+                    }
                     .font(BBFont.caption)
                     .foregroundStyle(BBColor.secondaryText)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(CurrencyFormatter.formatShort(split.total))
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                    Text("you: \(CurrencyFormatter.formatShort(split.userShare))")
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
             }
+            .padding(BBSpacing.md)
+            .background(BBColor.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
         }
-        .padding(BBSpacing.md)
-        .background(BBColor.cardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+        .buttonStyle(.plain)
     }
 
     private var filteredSplits: [SavedSplit] {
@@ -112,5 +122,6 @@ struct SplitHistoryView: View {
 
 #Preview {
     SplitHistoryView()
+        .environment(Router())
         .modelContainer(for: SavedSplit.self, inMemory: true)
 }

@@ -6,12 +6,18 @@ struct ReceiptReviewView: View {
 
     @State private var showingAddItem = false
     @State private var newItemName = ""
+    @State private var newItemQuantity = "1"
     @State private var newItemPrice = ""
     @State private var editingItemID: UUID?
+    @State private var editingBackup: (id: UUID, name: String, quantity: Int, price: Double)?
     @State private var editName = ""
+    @State private var editQuantity = ""
     @State private var editPrice = ""
+    @State private var showingRescanSheet = false
     @State private var editingTax = false
     @State private var taxText = ""
+    @State private var editingFees = false
+    @State private var feesText = ""
 
     var body: some View {
         @Bindable var vm = vm
@@ -29,18 +35,35 @@ struct ReceiptReviewView: View {
                     }
 
                     if vm.lineItems.isEmpty {
-                        BBCard {
-                            VStack(spacing: BBSpacing.sm) {
-                                Image(systemName: "text.viewfinder")
-                                    .font(.system(size: 28))
-                                    .foregroundStyle(BBColor.secondaryText)
-                                Text("no items found — add them below")
-                                    .font(BBFont.body)
-                                    .foregroundStyle(BBColor.secondaryText)
+                        Button {
+                            vm.ocrError = nil
+                            showingRescanSheet = true
+                        } label: {
+                            BBCard {
+                                VStack(spacing: BBSpacing.sm) {
+                                    Image(systemName: "text.viewfinder")
+                                        .font(.system(size: 28))
+                                        .foregroundStyle(BBColor.secondaryText)
+                                    Text("no items found — tap to upload or scan")
+                                        .font(BBFont.body)
+                                        .foregroundStyle(BBColor.secondaryText)
+                                    Text("or add lines manually below")
+                                        .font(BBFont.caption)
+                                        .foregroundStyle(BBColor.secondaryText)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, BBSpacing.md)
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, BBSpacing.md)
                         }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let err = vm.ocrError, !err.isEmpty {
+                        Text(err)
+                            .font(BBFont.caption)
+                            .foregroundStyle(BBColor.error)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, BBSpacing.lg)
                     }
 
                     itemsList
@@ -55,12 +78,14 @@ struct ReceiptReviewView: View {
                 .padding(.bottom, BBSpacing.xl)
             }
 
-            partyGamesRow
-
             bottomBar
         }
         .background(BBColor.background)
         .navigationBarHidden(true)
+        .dismissKeyboardOnTap()
+        .sheet(isPresented: $showingRescanSheet) {
+            ReceiptRescanSheet()
+        }
     }
 
     // MARK: - Restaurant Header
@@ -104,11 +129,24 @@ struct ReceiptReviewView: View {
                         .background(BBColor.cardSurface)
                         .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
 
-                    TextField("$0.00", text: $editPrice)
+                    TextField("qty", text: $editQuantity)
                         .font(BBFont.body)
+                        #if os(iOS) || os(tvOS) || os(visionOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, BBSpacing.xs)
+                        .frame(width: 44, height: 40)
+                        .background(BBColor.cardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+
+                    TextField("each $", text: $editPrice)
+                        .font(BBFont.body)
+                        #if os(iOS) || os(tvOS) || os(visionOS)
                         .keyboardType(.decimalPad)
+                        #endif
                         .padding(.horizontal, BBSpacing.sm)
-                        .frame(width: 90, height: 40)
+                        .frame(width: 88, height: 40)
                         .background(BBColor.cardSurface)
                         .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
 
@@ -121,7 +159,7 @@ struct ReceiptReviewView: View {
                     }
 
                     Button {
-                        editingItemID = nil
+                        cancelEdit()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 24))
@@ -130,6 +168,15 @@ struct ReceiptReviewView: View {
                 }
                 .padding(.horizontal, BBSpacing.lg)
                 .padding(.vertical, BBSpacing.sm)
+                .onChange(of: editName) { _, _ in
+                    if editingItemID == item.id { applyLiveEditFromFields(for: item) }
+                }
+                .onChange(of: editQuantity) { _, _ in
+                    if editingItemID == item.id { applyLiveEditFromFields(for: item) }
+                }
+                .onChange(of: editPrice) { _, _ in
+                    if editingItemID == item.id { applyLiveEditFromFields(for: item) }
+                }
             } else {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -137,7 +184,7 @@ struct ReceiptReviewView: View {
                             .font(BBFont.body)
                             .foregroundStyle(BBColor.primaryText)
                         if item.quantity > 1 {
-                            Text("qty: \(item.quantity)")
+                            Text("\(item.quantity) × \(CurrencyFormatter.formatShort(item.unitPrice)) each")
                                 .font(BBFont.caption)
                                 .foregroundStyle(BBColor.secondaryText)
                         }
@@ -179,21 +226,42 @@ struct ReceiptReviewView: View {
     }
 
     private func startEditing(_ item: LineItem) {
+        editingBackup = (item.id, item.name, item.quantity, item.price)
         editName = item.name
-        editPrice = String(format: "%.2f", item.price)
+        editQuantity = String(item.quantity)
+        editPrice = item.unitPrice > 0 ? String(format: "%.2f", item.unitPrice) : ""
         editingItemID = item.id
         HapticManager.selection()
     }
 
-    private func saveEdit(for item: LineItem) {
+    private func applyLiveEditFromFields(for item: LineItem) {
         guard let index = vm.lineItems.firstIndex(where: { $0.id == item.id }) else { return }
-        let newPrice = Double(editPrice.replacingOccurrences(of: "$", with: "")) ?? item.price
-        let newName = editName.trimmingCharacters(in: .whitespaces)
-        if !newName.isEmpty {
-            vm.lineItems[index].name = newName
-            vm.lineItems[index].price = newPrice
+        let trimmedName = editName.trimmingCharacters(in: .whitespaces)
+        let qty = parsedManualQuantity(from: editQuantity)
+        let unit = parsedUnitPrice(from: editPrice)
+        if !trimmedName.isEmpty {
+            vm.lineItems[index].name = trimmedName
+        }
+        vm.lineItems[index].quantity = qty
+        vm.lineItems[index].price = max(0, unit) * Double(qty)
+        vm.recalculateSubtotal()
+    }
+
+    private func saveEdit(for item: LineItem) {
+        applyLiveEditFromFields(for: item)
+        editingBackup = nil
+        editingItemID = nil
+        HapticManager.tap()
+    }
+
+    private func cancelEdit() {
+        if let b = editingBackup, let idx = vm.lineItems.firstIndex(where: { $0.id == b.id }) {
+            vm.lineItems[idx].name = b.name
+            vm.lineItems[idx].quantity = b.quantity
+            vm.lineItems[idx].price = b.price
             vm.recalculateSubtotal()
         }
+        editingBackup = nil
         editingItemID = nil
         HapticManager.tap()
     }
@@ -203,32 +271,59 @@ struct ReceiptReviewView: View {
     private var addItemSection: some View {
         VStack(spacing: BBSpacing.sm) {
             if showingAddItem {
-                HStack(spacing: BBSpacing.sm) {
-                    TextField("item name", text: $newItemName)
-                        .font(BBFont.body)
-                        .padding(.horizontal, BBSpacing.md)
-                        .frame(height: 44)
-                        .background(BBColor.cardSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+                VStack(alignment: .leading, spacing: BBSpacing.xs) {
+                    Text("enter each price; we multiply by quantity for the line total")
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.secondaryText)
+                        .padding(.horizontal, BBSpacing.lg)
 
-                    TextField("$0.00", text: $newItemPrice)
-                        .font(BBFont.body)
-                        .keyboardType(.decimalPad)
-                        .padding(.horizontal, BBSpacing.md)
-                        .frame(width: 100, height: 44)
-                        .background(BBColor.cardSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+                    HStack(spacing: BBSpacing.sm) {
+                        TextField("item name", text: $newItemName)
+                            .font(BBFont.body)
+                            .padding(.horizontal, BBSpacing.md)
+                            .frame(height: 44)
+                            .background(BBColor.cardSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
 
-                    Button {
-                        addItem()
-                    } label: {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 28))
-                            .foregroundStyle(BBColor.accent)
+                        TextField("qty", text: $newItemQuantity)
+                            .font(BBFont.body)
+                            #if os(iOS) || os(tvOS) || os(visionOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, BBSpacing.xs)
+                            .frame(width: 44, height: 44)
+                            .background(BBColor.cardSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+
+                        TextField("each $", text: $newItemPrice)
+                            .font(BBFont.body)
+                            #if os(iOS) || os(tvOS) || os(visionOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                            .padding(.horizontal, BBSpacing.md)
+                            .frame(width: 88, height: 44)
+                            .background(BBColor.cardSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+
+                        Button {
+                            addItem()
+                        } label: {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 28))
+                                .foregroundStyle(BBColor.accent)
+                        }
+                        .disabled(newItemName.trimmingCharacters(in: .whitespaces).isEmpty || parsedUnitPrice(from: newItemPrice) <= 0)
                     }
-                    .disabled(newItemName.isEmpty || newItemPrice.isEmpty)
+                    .padding(.horizontal, BBSpacing.lg)
+
+                    if pendingAddLineTotal > 0 {
+                        Text("line total: \(CurrencyFormatter.formatShort(pendingAddLineTotal))")
+                            .font(BBFont.caption)
+                            .foregroundStyle(BBColor.secondaryText)
+                            .padding(.horizontal, BBSpacing.lg)
+                    }
                 }
-                .padding(.horizontal, BBSpacing.lg)
             }
 
             Button {
@@ -251,8 +346,9 @@ struct ReceiptReviewView: View {
 
     private var totalsSection: some View {
         VStack(spacing: BBSpacing.sm) {
-            totalRow("subtotal", value: vm.subtotal)
+            totalRow("subtotal", value: displaySubtotal)
             taxRow
+            feesRow
         }
         .padding(.horizontal, BBSpacing.lg)
     }
@@ -319,39 +415,54 @@ struct ReceiptReviewView: View {
         }
     }
 
-    // MARK: - Party games (split flow)
+    private var feesRow: some View {
+        HStack {
+            Text("fees")
+                .font(BBFont.body)
+                .foregroundStyle(BBColor.secondaryText)
+            Spacer()
 
-    private var partyGamesRow: some View {
-        Button {
-            HapticManager.tap()
-            nav.advance(.gamesHub)
-        } label: {
-            HStack(spacing: BBSpacing.md) {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(BBColor.accent)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("party games")
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    Text("play before you assign — uses your group & subtotal + tax")
-                        .font(BBFont.small)
+            if editingFees {
+                HStack(spacing: BBSpacing.xs) {
+                    Text("$")
+                        .font(BBFont.body)
                         .foregroundStyle(BBColor.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    TextField("0.00", text: $feesText)
+                        .font(BBFont.bodyBold)
+                        .keyboardType(.decimalPad)
+                        .frame(width: 70)
+                        .padding(.horizontal, BBSpacing.xs)
+                        .padding(.vertical, 4)
+                        .background(BBColor.cardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+
+                    Button {
+                        vm.fees = Double(feesText.replacingOccurrences(of: "$", with: "")) ?? 0
+                        editingFees = false
+                        HapticManager.tap()
+                    } label: {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(BBColor.success)
+                    }
                 }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(BBColor.secondaryText)
+            } else {
+                Button {
+                    feesText = vm.fees > 0 ? String(format: "%.2f", vm.fees) : ""
+                    editingFees = true
+                    HapticManager.selection()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(CurrencyFormatter.formatShort(vm.fees))
+                            .font(BBFont.bodyBold)
+                            .foregroundStyle(BBColor.primaryText)
+                        Image(systemName: "pencil.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(BBColor.secondaryText)
+                    }
+                }
             }
-            .padding(.horizontal, BBSpacing.lg)
-            .padding(.vertical, BBSpacing.md)
-            .background(BBColor.cardSurface)
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Bottom Bar
@@ -364,7 +475,7 @@ struct ReceiptReviewView: View {
                     Text("\(vm.lineItems.count) items")
                         .font(BBFont.caption)
                         .foregroundStyle(BBColor.secondaryText)
-                    Text(CurrencyFormatter.formatShort(vm.subtotal))
+                    Text(CurrencyFormatter.formatShort(displaySubtotal))
                         .font(BBFont.sectionHeader)
                         .foregroundStyle(BBColor.primaryText)
                 }
@@ -373,6 +484,7 @@ struct ReceiptReviewView: View {
 
                 BBButton(title: "assign items") {
                     HapticManager.tap()
+                    commitPendingAddIfNeeded()
                     nav.advance(.assign)
                 }
                 .frame(width: 180)
@@ -384,15 +496,49 @@ struct ReceiptReviewView: View {
         .background(BBColor.background)
     }
 
+    // MARK: - Subtotal preview (committed rows + in-progress add row)
+
+    private var pendingAddLineTotal: Double {
+        guard showingAddItem else { return 0 }
+        let unit = parsedUnitPrice(from: newItemPrice)
+        guard unit > 0 else { return 0 }
+        let qty = parsedManualQuantity(from: newItemQuantity)
+        return unit * Double(qty)
+    }
+
+    /// Subtotal including the add row preview when the user has entered a valid unit price.
+    private var displaySubtotal: Double {
+        vm.subtotal + pendingAddLineTotal
+    }
+
     // MARK: - Helpers
 
+    private func parsedManualQuantity(from string: String) -> Int {
+        max(1, min(99, Int(string.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1))
+    }
+
+    private func parsedUnitPrice(from string: String) -> Double {
+        Double(string.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+    }
+
     private func addItem() {
-        let price = Double(newItemPrice.replacingOccurrences(of: "$", with: "")) ?? 0
-        guard !newItemName.isEmpty, price > 0 else { return }
-        vm.addLineItem(name: newItemName, price: price)
+        let name = newItemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let unit = parsedUnitPrice(from: newItemPrice)
+        let qty = parsedManualQuantity(from: newItemQuantity)
+        guard !name.isEmpty, unit > 0 else { return }
+        vm.addLineItem(name: name, price: unit * Double(qty), quantity: qty)
         newItemName = ""
+        newItemQuantity = "1"
         newItemPrice = ""
         HapticManager.tap()
+    }
+
+    /// If the add row is filled but not confirmed, include it when leaving for assignment so totals stay consistent.
+    private func commitPendingAddIfNeeded() {
+        guard showingAddItem else { return }
+        let name = newItemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, parsedUnitPrice(from: newItemPrice) > 0 else { return }
+        addItem()
     }
 }
 
@@ -401,7 +547,7 @@ struct ReceiptReviewView: View {
     vm.lineItems = [
         LineItem(name: "Margherita Pizza", price: 18.00),
         LineItem(name: "Caesar Salad", price: 14.00),
-        LineItem(name: "Sparkling Water", quantity: 2, price: 8.00),
+        LineItem(name: "Sparkling Water", quantity: 2, price: 16.00),
     ]
     vm.subtotal = 40.00
     vm.tax = 3.55

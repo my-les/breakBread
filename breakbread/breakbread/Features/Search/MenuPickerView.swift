@@ -196,7 +196,8 @@ struct MenuPickerView: View {
 
     private func addSelectedItems() {
         for (item, qty) in selectedItems where qty > 0 {
-            vm.addLineItem(name: item.name, price: item.price, quantity: qty)
+            let lineTotal = item.price * Double(qty)
+            vm.addLineItem(name: item.name, price: lineTotal, quantity: qty)
         }
     }
 }

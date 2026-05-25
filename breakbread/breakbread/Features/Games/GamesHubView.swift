@@ -29,9 +29,9 @@ struct GamesHubView: View {
             )
 
             gameCard(
-                icon: "dice.fill",
-                title: "random payer",
-                description: "spin the wheel to pick who covers the bill",
+                icon: "person.3.sequence.fill",
+                title: "checkout picker",
+                description: "spin to pick who handles checkout this round",
                 route: .randomPayer
             )
 
@@ -57,10 +57,13 @@ struct GamesHubView: View {
                     Text(title)
                         .font(BBFont.bodyBold)
                         .foregroundStyle(BBColor.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(description)
                         .font(BBFont.caption)
                         .foregroundStyle(BBColor.secondaryText)
+                        .multilineTextAlignment(.leading)
                         .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 Spacer()

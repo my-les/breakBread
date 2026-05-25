@@ -1,7 +1,9 @@
+import Foundation
 import SwiftUI
 
 enum Route: Hashable {
     case splitHistory
+    case splitDetail(UUID)
     case spendingTracker
     case gamesHub
     case guessTheBill
@@ -16,7 +18,6 @@ enum Route: Hashable {
 
 enum AppTab: Hashable {
     case home
-    case history
     case profile
 }
 
@@ -24,15 +25,12 @@ enum AppTab: Hashable {
 class Router {
     var selectedTab: AppTab = .home
     var homePath = NavigationPath()
-    var historyPath = NavigationPath()
     var profilePath = NavigationPath()
 
     func push(_ route: Route) {
         switch selectedTab {
         case .home:
             homePath.append(route)
-        case .history:
-            historyPath.append(route)
         case .profile:
             profilePath.append(route)
         }
@@ -42,8 +40,6 @@ class Router {
         switch selectedTab {
         case .home where !homePath.isEmpty:
             homePath.removeLast()
-        case .history where !historyPath.isEmpty:
-            historyPath.removeLast()
         case .profile where !profilePath.isEmpty:
             profilePath.removeLast()
         default:
@@ -55,8 +51,6 @@ class Router {
         switch selectedTab {
         case .home:
             homePath = NavigationPath()
-        case .history:
-            historyPath = NavigationPath()
         case .profile:
             profilePath = NavigationPath()
         }

@@ -7,6 +7,7 @@ struct TipTaxView: View {
     @State private var customTipText = ""
     @State private var showCustomTip = false
     @State private var taxText = ""
+    @State private var feesText = ""
 
     var body: some View {
         @Bindable var vm = vm
@@ -21,6 +22,7 @@ struct TipTaxView: View {
                 VStack(spacing: BBSpacing.xl) {
                     tipSection
                     taxSection
+                    feesSection
                     totalPreview
                 }
                 .padding(.horizontal, BBSpacing.lg)
@@ -34,7 +36,9 @@ struct TipTaxView: View {
         .navigationBarHidden(true)
         .onAppear {
             taxText = vm.tax > 0 ? String(format: "%.2f", vm.tax) : ""
+            feesText = vm.fees > 0 ? String(format: "%.2f", vm.fees) : ""
         }
+        .dismissKeyboardOnTap()
     }
 
     // MARK: - Tip Section
@@ -145,6 +149,32 @@ struct TipTaxView: View {
         }
     }
 
+    private var feesSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("fees")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            HStack(spacing: BBSpacing.sm) {
+                Text("$")
+                    .font(BBFont.bodyBold)
+                    .foregroundStyle(BBColor.secondaryText)
+
+                TextField("0.00", text: $feesText)
+                    .font(BBFont.body)
+                    .keyboardType(.decimalPad)
+                    .onChange(of: feesText) { _, val in
+                        vm.fees = Double(val) ?? 0
+                    }
+            }
+            .padding(.horizontal, BBSpacing.md)
+            .frame(height: 48)
+            .background(BBColor.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+        }
+    }
+
     // MARK: - Total Preview
 
     private var totalPreview: some View {
@@ -152,6 +182,7 @@ struct TipTaxView: View {
             VStack(spacing: BBSpacing.md) {
                 summaryRow("subtotal", value: vm.subtotal)
                 summaryRow("tax", value: vm.tax)
+                summaryRow("fees", value: vm.fees)
                 summaryRow("tip (\(Int(vm.tipPercent))%)", value: vm.tipAmount)
 
                 Divider()

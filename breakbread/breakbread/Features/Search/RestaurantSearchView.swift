@@ -28,7 +28,7 @@ struct RestaurantSearchView: View {
             }
 
             if isFallbackMode {
-                Text("using sample restaurants — add GOOGLE_PLACES_API_KEY for live search")
+                Text("using sample restaurants — set BREAKBREAD_API_BASE_URL or GOOGLE_PLACES_API_KEY for live search")
                     .font(BBFont.small)
                     .foregroundStyle(BBColor.secondaryText)
                     .padding(.horizontal, BBSpacing.lg)

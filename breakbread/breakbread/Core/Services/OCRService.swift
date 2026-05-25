@@ -14,7 +14,19 @@ actor OCRService {
     static let shared = OCRService()
 
     func processReceipt(cgImage: CGImage) async throws -> OCRResult {
-        // Try AI vision first (GPT-4o -> Claude fallback)
+        // Production path: backend receipt scanning first.
+        if await BackendReceiptService.shared.isConfigured() {
+            do {
+                let backendResult = try await BackendReceiptService.shared.scanReceipt(cgImage: cgImage)
+                if !backendResult.lineItems.isEmpty {
+                    return backendResult
+                }
+            } catch {
+                // Continue through remaining fallbacks.
+            }
+        }
+
+        // Try AI vision first (Grok -> GPT-4o/Claude fallback)
         if await AIReceiptService.shared.isConfigured {
             do {
                 let result = try await AIReceiptService.shared.processReceipt(cgImage: cgImage)
@@ -38,6 +50,24 @@ actor OCRService {
     }
 
     private func recognizeText(in image: CGImage) async throws -> [String] {
+        let accurate = try await runVisionRequest(
+            image: image,
+            recognitionLevel: .accurate,
+            usesLanguageCorrection: true
+        )
+        let fast = try await runVisionRequest(
+            image: image,
+            recognitionLevel: .fast,
+            usesLanguageCorrection: false
+        )
+        return dedupeVisionLines(accurate + fast)
+    }
+
+    private func runVisionRequest(
+        image: CGImage,
+        recognitionLevel: VNRequestTextRecognitionLevel,
+        usesLanguageCorrection: Bool
+    ) async throws -> [String] {
         try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest { request, error in
                 if let error {
@@ -51,9 +81,9 @@ actor OCRService {
                 }
                 continuation.resume(returning: lines)
             }
-
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
+            request.recognitionLevel = recognitionLevel
+            request.usesLanguageCorrection = usesLanguageCorrection
+            request.recognitionLanguages = ["en-US"]
 
             let handler = VNImageRequestHandler(cgImage: image, options: [:])
             do {
@@ -62,6 +92,20 @@ actor OCRService {
                 continuation.resume(throwing: error)
             }
         }
+    }
+
+    private func dedupeVisionLines(_ lines: [String]) -> [String] {
+        var seen = Set<String>()
+        var unique: [String] = []
+        for line in lines {
+            let normalized = line
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            guard !normalized.isEmpty, !seen.contains(normalized) else { continue }
+            seen.insert(normalized)
+            unique.append(line)
+        }
+        return unique
     }
 
     // MARK: - Parsing
@@ -112,7 +156,12 @@ actor OCRService {
             } else if price > 0 && price < 200 {
                 let name = cleanItemName(from: trimmed)
                 if name.count >= 2 && !looksLikeMetadata(name) {
-                    items.append(LineItem(name: name, price: price))
+                    let quantity = extractQuantity(from: trimmed)
+                    if quantity > 1 {
+                        items.append(LineItem(name: name, quantity: quantity, price: price))
+                    } else {
+                        items.append(LineItem(name: name, price: price))
+                    }
                 }
             }
         }
@@ -199,15 +248,17 @@ actor OCRService {
     // MARK: - Price Extraction
 
     private func extractPrice(from line: String) -> Double? {
-        if let match = line.firstMatch(of: /\$\s*(\d{1,4}\.\d{2})/) {
+        let normalizedLine = normalizePriceOCR(in: line)
+
+        if let match = normalizedLine.firstMatch(of: /\$\s*(\d{1,4}\.\d{2})/) {
             if let value = Double(String(match.1)), value > 0 { return value }
         }
 
-        if let match = line.firstMatch(of: /(\d{1,4}\.\d{2})\s*$/) {
+        if let match = normalizedLine.firstMatch(of: /(\d{1,4}\.\d{2})\s*$/) {
             if let value = Double(String(match.1)), value > 0 { return value }
         }
 
-        let components = line.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        let components = normalizedLine.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
         if let last = components.last?.replacingOccurrences(of: "$", with: ""),
            let value = Double(last), value > 0, last.contains(".") {
             return value
@@ -235,6 +286,22 @@ actor OCRService {
             .trimmingCharacters(in: .whitespaces)
 
         return name
+    }
+
+    private func extractQuantity(from line: String) -> Int {
+        if let match = line.firstMatch(of: /^\s*(\d{1,2})\s+/),
+           let qty = Int(String(match.1)),
+           qty > 0 {
+            return qty
+        }
+        return 1
+    }
+
+    private func normalizePriceOCR(in line: String) -> String {
+        line
+            .replacingOccurrences(of: "O", with: "0")
+            .replacingOccurrences(of: "o", with: "0")
+            .replacingOccurrences(of: ",", with: ".")
     }
 
     private func looksLikeMetadata(_ name: String) -> Bool {

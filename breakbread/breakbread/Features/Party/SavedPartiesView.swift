@@ -132,6 +132,7 @@ struct EditPartySheet: View {
     @State private var newMemberName = ""
     @State private var showingContacts = false
     @State private var contactsService = ContactsService.shared
+    @State private var editingMember: PartyMemberEditingToken?
 
     init(party: SavedParty?, onSave: @escaping (String, [PartyMember]) -> Void) {
         self.party = party
@@ -176,6 +177,11 @@ struct EditPartySheet: View {
             .sheet(isPresented: $showingContacts) {
                 contactPickerForParty
             }
+            .sheet(item: $editingMember) { token in
+                if let index = members.firstIndex(where: { $0.id == token.id }) {
+                    PartyMemberEditorSheet(member: $members[index])
+                }
+            }
         }
     }
 
@@ -193,11 +199,30 @@ struct EditPartySheet: View {
             } else {
                 ForEach(members) { member in
                     HStack(spacing: BBSpacing.md) {
-                        BBAvatar(name: member.name, size: 32)
-                        Text(member.name)
-                            .font(BBFont.body)
-                            .foregroundStyle(BBColor.primaryText)
-                        Spacer()
+                        Button {
+                            editingMember = PartyMemberEditingToken(id: member.id)
+                        } label: {
+                            HStack(spacing: BBSpacing.md) {
+                                BBAvatar(name: member.name, size: 32)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(member.name)
+                                        .font(BBFont.body)
+                                        .foregroundStyle(BBColor.primaryText)
+                                    if member.venmoUsername != nil || member.cashAppUsername != nil {
+                                        Text(memberPaymentHandleSummary(member))
+                                            .font(BBFont.small)
+                                            .foregroundStyle(BBColor.secondaryText)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(BBColor.secondaryText)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
                         Button {
                             members.removeAll { $0.id == member.id }
                         } label: {
@@ -239,7 +264,13 @@ struct EditPartySheet: View {
                 if contactsService.authorizationStatus != .authorized {
                     VStack(spacing: BBSpacing.lg) {
                         Spacer()
-                        BBButton(title: "allow contacts access") {
+                        Text("breakbread can use your contacts to quickly add friends (stored on-device).")
+                            .font(BBFont.body)
+                            .foregroundStyle(BBColor.secondaryText)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, BBSpacing.xl)
+
+                        BBButton(title: "continue") {
                             Task { _ = await contactsService.requestAccess() }
                         }
                         .padding(.horizontal, BBSpacing.xl)
@@ -292,6 +323,17 @@ struct EditPartySheet: View {
         members.append(PartyMember(name: name))
         newMemberName = ""
         HapticManager.tap()
+    }
+
+    private func memberPaymentHandleSummary(_ member: PartyMember) -> String {
+        var parts: [String] = []
+        if let v = member.venmoUsername, !v.isEmpty {
+            parts.append("@\(v)")
+        }
+        if let c = member.cashAppUsername, !c.isEmpty {
+            parts.append("$\(c)")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

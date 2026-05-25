@@ -51,13 +51,12 @@ struct SplitFlowView: View {
         case .summary: SplitSummaryView()
         case .payment: PaymentView()
         case .confirmation: PaymentConfirmationView()
-        case .gamesHub: SplitGamesHubView()
         }
     }
 }
 
 enum SplitFlowStep: Hashable {
-    case quickTip, splitEven, menuPicker, party, scan, review, assign, tip, summary, payment, confirmation, gamesHub
+    case quickTip, splitEven, menuPicker, party, scan, review, assign, tip, summary, payment, confirmation
 }
 
 struct DismissAction {

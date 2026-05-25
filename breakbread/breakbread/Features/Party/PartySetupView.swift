@@ -3,6 +3,7 @@ import SwiftData
 
 struct PartySetupView: View {
     @Environment(SplitFlowViewModel.self) private var vm
+    @Environment(AppState.self) private var appState
     @Environment(\.splitFlowNav) private var nav
 
     @Query(sort: \SavedParty.lastUsed, order: .reverse) private var savedParties: [SavedParty]
@@ -10,6 +11,7 @@ struct PartySetupView: View {
     @State private var showingContacts = false
     @State private var newMemberName = ""
     @State private var showingAddField = false
+    @State private var editingMember: PartyMemberEditingToken?
 
     var body: some View {
         @Bindable var vm = vm
@@ -46,13 +48,32 @@ struct PartySetupView: View {
         .background(BBColor.background)
         .navigationBarHidden(true)
         .onAppear {
-            if !vm.members.contains(where: { $0.isCurrentUser }) {
-                vm.members.insert(PartyMember(name: "You", isCurrentUser: true), at: 0)
+            vm.syncCurrentUserName(appState.currentUser.displayName)
+            if let currentUserIndex = vm.members.firstIndex(where: { $0.isCurrentUser }) {
+                vm.members[currentUserIndex].name = vm.resolvedCurrentUserName
+                if vm.members[currentUserIndex].venmoUsername == nil,
+                   let v = PartyPaymentHandleNormalization.venmo(appState.currentUser.venmoUsername) {
+                    vm.members[currentUserIndex].venmoUsername = v
+                }
+                if vm.members[currentUserIndex].cashAppUsername == nil,
+                   let c = PartyPaymentHandleNormalization.cashApp(appState.currentUser.cashAppUsername) {
+                    vm.members[currentUserIndex].cashAppUsername = c
+                }
+            } else {
+                var newMember = PartyMember(name: vm.resolvedCurrentUserName, isCurrentUser: true)
+                newMember.venmoUsername = PartyPaymentHandleNormalization.venmo(appState.currentUser.venmoUsername)
+                newMember.cashAppUsername = PartyPaymentHandleNormalization.cashApp(appState.currentUser.cashAppUsername)
+                vm.members.insert(newMember, at: 0)
                 vm.partyCount = max(vm.partyCount, vm.members.count)
             }
         }
         .sheet(isPresented: $showingContacts) {
             ContactPickerView()
+        }
+        .sheet(item: $editingMember) { token in
+            if let index = vm.members.firstIndex(where: { $0.id == token.id }) {
+                PartyMemberEditorSheet(member: $vm.members[index])
+            }
         }
     }
 
@@ -195,13 +216,32 @@ struct PartySetupView: View {
 
     private func memberRow(_ member: PartyMember) -> some View {
         HStack(spacing: BBSpacing.md) {
-            BBAvatar(name: member.name, size: 36)
+            Button {
+                editingMember = PartyMemberEditingToken(id: member.id)
+            } label: {
+                HStack(spacing: BBSpacing.md) {
+                    BBAvatar(name: member.name, size: 36)
 
-            Text(member.name)
-                .font(BBFont.body)
-                .foregroundStyle(BBColor.primaryText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(member.name)
+                            .font(BBFont.body)
+                            .foregroundStyle(BBColor.primaryText)
+                        if member.venmoUsername != nil || member.cashAppUsername != nil {
+                            Text(memberPaymentHandleSummary(member))
+                                .font(BBFont.small)
+                                .foregroundStyle(BBColor.secondaryText)
+                                .lineLimit(1)
+                        }
+                    }
 
-            Spacer()
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+            }
+            .buttonStyle(.plain)
 
             if !member.isCurrentUser {
                 Button {
@@ -218,6 +258,17 @@ struct PartySetupView: View {
             }
         }
         .padding(.vertical, BBSpacing.xs)
+    }
+
+    private func memberPaymentHandleSummary(_ member: PartyMember) -> String {
+        var parts: [String] = []
+        if let v = member.venmoUsername, !v.isEmpty {
+            parts.append("@\(v)")
+        }
+        if let c = member.cashAppUsername, !c.isEmpty {
+            parts.append("$\(c)")
+        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - Add Member
@@ -266,7 +317,10 @@ struct PartySetupView: View {
 
     private func ensureMembersMatchCount() {
         if !vm.members.contains(where: { $0.isCurrentUser }) {
-            vm.members.insert(PartyMember(name: "You", isCurrentUser: true), at: 0)
+            var newMember = PartyMember(name: vm.resolvedCurrentUserName, isCurrentUser: true)
+            newMember.venmoUsername = PartyPaymentHandleNormalization.venmo(appState.currentUser.venmoUsername)
+            newMember.cashAppUsername = PartyPaymentHandleNormalization.cashApp(appState.currentUser.cashAppUsername)
+            vm.members.insert(newMember, at: 0)
         }
         while vm.members.count < vm.partyCount {
             let number = vm.members.count
@@ -278,5 +332,6 @@ struct PartySetupView: View {
 #Preview {
     PartySetupView()
         .environment(SplitFlowViewModel())
+        .environment(AppState())
         .modelContainer(for: SavedParty.self, inMemory: true)
 }

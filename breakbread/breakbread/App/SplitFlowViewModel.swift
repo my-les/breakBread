@@ -2,11 +2,13 @@ import SwiftUI
 
 @Observable
 class SplitFlowViewModel {
+    var currentUserName: String = UserProfile.guest.displayName
     var restaurant: Restaurant?
     var members: [PartyMember] = []
     var lineItems: [LineItem] = []
     var subtotal: Double = 0
     var tax: Double = 0
+    var fees: Double = 0
     var tipPreset: TipPreset = .twenty
     var customTipPercent: Double?
     /// JPEG/PNG (or other bitmap) bytes for the receipt preview and OCR.
@@ -18,6 +20,7 @@ class SplitFlowViewModel {
     var isQuickTipFlow = false
     var payerMemberID: UUID?
     var requestStatuses: [UUID: PaymentRequestStatus] = [:]
+    var preferredRequestMethod: RequestMethod = .venmo
     var restaurantMenu: [MenuSection] = []
     var isLoadingMenu = false
 
@@ -44,7 +47,7 @@ class SplitFlowViewModel {
     }
 
     var total: Double {
-        subtotal + tax + tipAmount
+        subtotal + tax + fees + tipAmount
     }
 
     var isUsingCustomTip: Bool {
@@ -66,12 +69,11 @@ class SplitFlowViewModel {
     }
 
     func totalForMember(_ member: PartyMember) -> Double {
-        let memberItems = lineItems.filter { $0.assignedTo.contains(member.id) }
-        let itemTotal = memberItems.reduce(0.0) { sum, item in
-            return sum + item.pricePerPerson
+        let itemTotal = lineItems.reduce(0.0) { sum, item in
+            sum + item.amount(for: member.id)
         }
 
-        let hasAssignments = lineItems.contains { !$0.assignedTo.isEmpty }
+        let hasAssignments = lineItems.contains { $0.assignedUnitCount > 0 }
 
         guard subtotal > 0, hasAssignments else {
             let evenShare = total / Double(max(members.count, 1))
@@ -80,20 +82,50 @@ class SplitFlowViewModel {
 
         let proportion = itemTotal / subtotal
         let memberTax = tax * proportion
+        let memberFees = fees * proportion
         let memberTip = tipAmount * proportion
-        return itemTotal + memberTax + memberTip
+        return itemTotal + memberTax + memberFees + memberTip
     }
 
     func itemsForMember(_ member: PartyMember) -> [LineItem] {
-        lineItems.filter { $0.assignedTo.contains(member.id) }
+        lineItems.filter { $0.units(for: member.id) > 0 }
     }
 
+    func unitsAssigned(item: LineItem, member: PartyMember) -> Int {
+        guard let index = lineItems.firstIndex(where: { $0.id == item.id }) else { return 0 }
+        return lineItems[index].units(for: member.id)
+    }
+
+    /// Single-unit lines: toggle on/off. Multi-unit: add one for this member when possible.
     func toggleAssignment(item: LineItem, member: PartyMember) {
         guard let index = lineItems.firstIndex(where: { $0.id == item.id }) else { return }
-        if lineItems[index].assignedTo.contains(member.id) {
-            lineItems[index].assignedTo.remove(member.id)
+        if lineItems[index].quantity == 1 {
+            if lineItems[index].units(for: member.id) > 0 {
+                lineItems[index].unitAssignments.removeValue(forKey: member.id)
+            } else {
+                lineItems[index].unitAssignments = [member.id: 1]
+            }
+            return
+        }
+        incrementAssignment(item: item, member: member)
+    }
+
+    func incrementAssignment(item: LineItem, member: PartyMember) {
+        guard let index = lineItems.firstIndex(where: { $0.id == item.id }) else { return }
+        let row = lineItems[index]
+        guard row.unassignedUnitCount > 0 else { return }
+        let current = row.units(for: member.id)
+        lineItems[index].unitAssignments[member.id] = current + 1
+    }
+
+    func decrementAssignment(item: LineItem, member: PartyMember) {
+        guard let index = lineItems.firstIndex(where: { $0.id == item.id }) else { return }
+        let current = lineItems[index].units(for: member.id)
+        guard current > 0 else { return }
+        if current <= 1 {
+            lineItems[index].unitAssignments.removeValue(forKey: member.id)
         } else {
-            lineItems[index].assignedTo.insert(member.id)
+            lineItems[index].unitAssignments[member.id] = current - 1
         }
     }
 
@@ -102,8 +134,21 @@ class SplitFlowViewModel {
     }
 
     func addLineItem(name: String, price: Double, quantity: Int = 1) {
-        let item = LineItem(name: name, quantity: quantity, price: price)
+        let qty = min(99, max(1, quantity))
+        let item = LineItem(name: name, quantity: qty, price: price)
         lineItems.append(item)
+        recalculateSubtotal()
+    }
+
+    /// Applies OCR output to the split (line total per row; `LineItem.price` is the full line amount).
+    func applyOCRResult(_ result: OCRResult) {
+        lineItems = result.lineItems
+        subtotal = result.subtotal > 0 ? result.subtotal : lineItems.reduce(0) { $0 + $1.price }
+        tax = result.tax
+        if let name = result.vendorName, restaurant == nil {
+            restaurant = Restaurant(id: UUID().uuidString, name: name, address: "")
+        }
+        ocrError = nil
         recalculateSubtotal()
     }
 
@@ -123,6 +168,7 @@ class SplitFlowViewModel {
             text += "\(member.name): $\(String(format: "%.2f", amount))\n"
         }
         text += String(repeating: "-", count: 30) + "\n"
+        text += "fees: $\(String(format: "%.2f", fees))\n"
         text += "total: $\(String(format: "%.2f", total))\n"
         text += "tip: \(Int(tipPercent))%\n"
         return text
@@ -131,7 +177,7 @@ class SplitFlowViewModel {
     func prepareQuickTipMembers(count: Int) {
         let safeCount = max(2, count)
         partyCount = safeCount
-        members = [PartyMember(name: "You", isCurrentUser: true)]
+        members = [PartyMember(name: resolvedCurrentUserName, isCurrentUser: true)]
         for index in 2...safeCount {
             members.append(PartyMember(name: "Person \(index)"))
         }
@@ -173,12 +219,22 @@ class SplitFlowViewModel {
         !restaurantMenu.isEmpty
     }
 
+    var resolvedCurrentUserName: String {
+        let trimmed = currentUserName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? UserProfile.guest.displayName : trimmed
+    }
+
+    func syncCurrentUserName(_ name: String) {
+        currentUserName = name
+    }
+
     func reset() {
         restaurant = nil
         members = []
         lineItems = []
         subtotal = 0
         tax = 0
+        fees = 0
         tipPreset = .twenty
         customTipPercent = nil
         restaurantMenu = []
@@ -191,5 +247,6 @@ class SplitFlowViewModel {
         isQuickTipFlow = false
         payerMemberID = nil
         requestStatuses = [:]
+        preferredRequestMethod = .venmo
     }
 }

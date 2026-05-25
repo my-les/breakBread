@@ -44,7 +44,13 @@ struct breakbreadApp: App {
 
         // SwiftData on background
         DispatchQueue.global(qos: .userInitiated).async {
-            let c = try? ModelContainer(for: SavedSplit.self, SavedParty.self, CrowdsourcedMenuItem.self)
+            let c = try? ModelContainer(
+                for: SavedSplit.self,
+                SavedParty.self,
+                CrowdsourcedMenuItem.self,
+                FavoriteRestaurant.self,
+                WishlistRestaurant.self
+            )
             DispatchQueue.main.async {
                 container = c
                 dataReady = true

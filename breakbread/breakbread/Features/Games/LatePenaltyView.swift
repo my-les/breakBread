@@ -51,6 +51,7 @@ struct LatePenaltyView: View {
         .navigationBarHidden(true)
         .onAppear { applySeedIfNeeded() }
         .onDisappear { timer?.invalidate() }
+        .dismissKeyboardOnTap()
     }
 
     init(seed: SplitGameSeed? = nil) {

@@ -49,6 +49,7 @@ struct SplitEvenView: View {
             taxText = vm.tax > 0 ? String(format: "%.2f", vm.tax) : ""
             peopleCount = max(vm.partyCount, 2)
         }
+        .dismissKeyboardOnTap()
     }
 
     private var amountInputs: some View {

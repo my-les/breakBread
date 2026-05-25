@@ -51,6 +51,7 @@ struct GuessTheBillView: View {
         .background(BBColor.background)
         .navigationBarHidden(true)
         .onAppear { applySeedIfNeeded() }
+        .dismissKeyboardOnTap()
     }
 
     init(seed: SplitGameSeed? = nil) {

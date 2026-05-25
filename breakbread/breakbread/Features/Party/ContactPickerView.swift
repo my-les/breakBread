@@ -43,8 +43,6 @@ struct ContactPickerView: View {
                 if contactsService.contacts.isEmpty {
                     await contactsService.loadContacts()
                 }
-            } else if contactsService.authorizationStatus == .notDetermined {
-                _ = await contactsService.requestAccess()
             }
         }
     }
@@ -55,12 +53,12 @@ struct ContactPickerView: View {
             Image(systemName: "person.crop.circle.badge.questionmark")
                 .font(.system(size: 48))
                 .foregroundStyle(BBColor.secondaryText)
-            Text("allow contacts access to quickly add friends to your party")
+            Text("breakbread can use your contacts to quickly add friends to your party (stored on-device).")
                 .font(BBFont.body)
                 .foregroundStyle(BBColor.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, BBSpacing.xl)
-            BBButton(title: "allow access") {
+            BBButton(title: "continue") {
                 Task { _ = await contactsService.requestAccess() }
             }
             .padding(.horizontal, BBSpacing.xl)

@@ -16,6 +16,15 @@ struct ItemAssignmentView: View {
             memberSelector
                 .padding(.top, BBSpacing.md)
 
+            if vm.lineItems.contains(where: { $0.quantity > 1 }) {
+                Text("tap +/− to split quantities · tap row on single items")
+                    .font(BBFont.small)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, BBSpacing.lg)
+                    .padding(.top, BBSpacing.xs)
+            }
+
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(vm.lineItems) { item in
@@ -25,8 +34,6 @@ struct ItemAssignmentView: View {
                 .padding(.top, BBSpacing.sm)
                 .padding(.bottom, BBSpacing.xl)
             }
-
-            partyGamesRow
 
             bottomBar
         }
@@ -79,7 +86,16 @@ struct ItemAssignmentView: View {
 
     // MARK: - Item Row
 
+    @ViewBuilder
     private func itemRow(_ item: LineItem) -> some View {
+        if item.quantity > 1 {
+            multiQuantityRow(item)
+        } else {
+            singleQuantityRow(item)
+        }
+    }
+
+    private func singleQuantityRow(_ item: LineItem) -> some View {
         Button {
             guard let member = selectedMember else { return }
             withAnimation(.snappy(duration: 0.15)) {
@@ -87,9 +103,75 @@ struct ItemAssignmentView: View {
             }
             HapticManager.selection()
         } label: {
-            HStack(spacing: BBSpacing.md) {
-                let isAssigned = selectedMember.map { item.assignedTo.contains($0.id) } ?? false
+            itemRowContent(item, memberUnits: selectedMember.map { item.units(for: $0.id) } ?? 0)
+        }
+        .padding(.horizontal, BBSpacing.lg)
+        .padding(.vertical, BBSpacing.md)
+        .buttonStyle(.plain)
+    }
 
+    private func multiQuantityRow(_ item: LineItem) -> some View {
+        HStack(spacing: BBSpacing.md) {
+            if let member = selectedMember {
+                unitStepper(item: item, member: member)
+            } else {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(BBColor.border, lineWidth: 1.5)
+                    .frame(width: 24, height: 24)
+            }
+
+            itemRowContent(item, memberUnits: selectedMember.map { item.units(for: $0.id) } ?? 0)
+        }
+        .padding(.horizontal, BBSpacing.lg)
+        .padding(.vertical, BBSpacing.md)
+    }
+
+    private func unitStepper(item: LineItem, member: PartyMember) -> some View {
+        let count = item.units(for: member.id)
+        let canAdd = item.unassignedUnitCount > 0
+
+        return HStack(spacing: 4) {
+            Button {
+                withAnimation(.snappy(duration: 0.15)) {
+                    vm.decrementAssignment(item: item, member: member)
+                }
+                HapticManager.selection()
+            } label: {
+                Image(systemName: "minus")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 28)
+                    .foregroundStyle(count > 0 ? BBColor.primaryText : BBColor.border)
+                    .background(BBColor.cardSurface)
+                    .clipShape(Circle())
+            }
+            .disabled(count == 0)
+
+            Text("\(count)")
+                .font(BBFont.bodyBold)
+                .frame(minWidth: 20)
+                .foregroundStyle(count > 0 ? BBColor.primaryText : BBColor.secondaryText)
+
+            Button {
+                withAnimation(.snappy(duration: 0.15)) {
+                    vm.incrementAssignment(item: item, member: member)
+                }
+                HapticManager.selection()
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 28)
+                    .foregroundStyle(canAdd ? BBColor.primaryText : BBColor.border)
+                    .background(BBColor.cardSurface)
+                    .clipShape(Circle())
+            }
+            .disabled(!canAdd)
+        }
+    }
+
+    private func itemRowContent(_ item: LineItem, memberUnits: Int) -> some View {
+        HStack(spacing: BBSpacing.md) {
+            if item.quantity == 1 {
+                let isAssigned = memberUnits > 0
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(isAssigned ? BBColor.accent : Color.clear)
@@ -98,84 +180,64 @@ struct ItemAssignmentView: View {
                             RoundedRectangle(cornerRadius: 6)
                                 .strokeBorder(isAssigned ? BBColor.accent : BBColor.border, lineWidth: 1.5)
                         }
-
                     if isAssigned {
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(.white)
                     }
                 }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name)
-                        .font(BBFont.body)
-                        .foregroundStyle(BBColor.primaryText)
-
-                    if !item.assignedTo.isEmpty {
-                        let names = vm.members
-                            .filter { item.assignedTo.contains($0.id) }
-                            .map { firstName($0.name) }
-                            .joined(separator: ", ")
-                        Text(names)
-                            .font(BBFont.small)
-                            .foregroundStyle(BBColor.secondaryText)
-                    }
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(CurrencyFormatter.formatShort(item.price))
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-
-                    if item.assignedTo.count > 1 {
-                        Text("\(CurrencyFormatter.formatShort(item.pricePerPerson))/ea")
-                            .font(BBFont.small)
-                            .foregroundStyle(BBColor.secondaryText)
-                    }
-                }
             }
-            .padding(.horizontal, BBSpacing.lg)
-            .padding(.vertical, BBSpacing.md)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
 
-    // MARK: - Party games
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(BBFont.body)
+                    .foregroundStyle(BBColor.primaryText)
 
-    private var partyGamesRow: some View {
-        Button {
-            HapticManager.tap()
-            nav.advance(.gamesHub)
-        } label: {
-            HStack(spacing: BBSpacing.md) {
-                Image(systemName: "gamecontroller.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(BBColor.accent)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("party games")
-                        .font(BBFont.captionBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    Text("same group & totals — play before tip / settle up")
+                if item.quantity > 1 {
+                    Text("\(item.quantity) × \(CurrencyFormatter.formatShort(item.unitPrice)) each")
                         .font(BBFont.small)
                         .foregroundStyle(BBColor.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(BBColor.secondaryText)
+                let summary = assignmentSummary(for: item)
+                if !summary.isEmpty {
+                    Text(summary)
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.secondaryText)
+                } else if item.unassignedUnitCount > 0 {
+                    Text("\(item.unassignedUnitCount) unassigned")
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.error)
+                }
             }
-            .padding(.horizontal, BBSpacing.lg)
-            .padding(.vertical, BBSpacing.sm)
-            .background(BBColor.cardSurface)
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(CurrencyFormatter.formatShort(item.lineTotal))
+                    .font(BBFont.bodyBold)
+                    .foregroundStyle(BBColor.primaryText)
+
+                if memberUnits > 0, let member = selectedMember {
+                    Text(CurrencyFormatter.formatShort(item.amount(for: member.id)))
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.accent)
+                } else if item.assignedUnitCount > 0, item.unassignedUnitCount > 0 {
+                    Text("\(item.assignedUnitCount)/\(item.quantity) assigned")
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+            }
         }
-        .buttonStyle(.plain)
+    }
+
+    private func assignmentSummary(for item: LineItem) -> String {
+        vm.members.compactMap { member -> String? in
+            let units = item.units(for: member.id)
+            guard units > 0 else { return nil }
+            return "\(firstName(member.name)) \(units)"
+        }
+        .joined(separator: " · ")
     }
 
     // MARK: - Bottom Bar
@@ -184,12 +246,12 @@ struct ItemAssignmentView: View {
         VStack(spacing: 0) {
             Divider()
 
-            let unassignedCount = vm.lineItems.filter { $0.assignedTo.isEmpty }.count
+            let incomplete = vm.lineItems.filter { !$0.isFullyAssigned }.count
 
             HStack {
                 VStack(alignment: .leading) {
-                    if unassignedCount > 0 {
-                        Text("\(unassignedCount) unassigned")
+                    if incomplete > 0 {
+                        Text("\(incomplete) not fully assigned")
                             .font(BBFont.caption)
                             .foregroundStyle(BBColor.error)
                     } else {
@@ -221,18 +283,15 @@ struct ItemAssignmentView: View {
 #Preview {
     let vm = SplitFlowViewModel()
     vm.members = [
-        PartyMember(name: "You", isCurrentUser: true),
-        PartyMember(name: "Alex"),
-        PartyMember(name: "Jordan"),
+        PartyMember(name: "Me", isCurrentUser: true),
+        PartyMember(name: "Ju"),
     ]
     vm.lineItems = [
-        LineItem(name: "Margherita Pizza", price: 18.00),
-        LineItem(name: "Caesar Salad", price: 14.00),
-        LineItem(name: "Sparkling Water", quantity: 2, price: 8.00),
-        LineItem(name: "Tiramisu", price: 12.00),
+        LineItem(name: "Shrimp Tacos", quantity: 5, price: 15.00, unitAssignments: [:]),
+        LineItem(name: "Corona", quantity: 3, price: 21.00),
     ]
-    vm.subtotal = 52.00
-    vm.tax = 4.62
+    vm.subtotal = 36.00
+    vm.tax = 3.00
 
     return ItemAssignmentView()
         .environment(vm)

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct SplitSummaryView: View {
     @Environment(SplitFlowViewModel.self) private var vm
@@ -26,9 +29,11 @@ struct SplitSummaryView: View {
         }
         .background(BBColor.background)
         .navigationBarHidden(true)
+        #if canImport(UIKit)
         .sheet(isPresented: $showShareSheet) {
             ShareSheet(text: vm.generateShareText())
         }
+        #endif
     }
 
     // MARK: - Receipt Card
@@ -48,12 +53,19 @@ struct SplitSummaryView: View {
                     .foregroundStyle(BBColor.border)
 
                 ForEach(vm.lineItems) { item in
-                    HStack {
-                        Text(item.name)
-                            .font(BBFont.body)
-                            .foregroundStyle(BBColor.primaryText)
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name)
+                                .font(BBFont.body)
+                                .foregroundStyle(BBColor.primaryText)
+                            if item.quantity > 1 {
+                                Text("\(item.quantity) × \(CurrencyFormatter.formatShort(item.unitPrice))")
+                                    .font(BBFont.small)
+                                    .foregroundStyle(BBColor.secondaryText)
+                            }
+                        }
                         Spacer()
-                        Text(CurrencyFormatter.formatShort(item.price))
+                        Text(CurrencyFormatter.formatShort(item.lineTotal))
                             .font(BBFont.body)
                             .foregroundStyle(BBColor.primaryText)
                     }
@@ -66,6 +78,7 @@ struct SplitSummaryView: View {
                 Group {
                     summaryRow("subtotal", CurrencyFormatter.formatShort(vm.subtotal))
                     summaryRow("tax", CurrencyFormatter.formatShort(vm.tax))
+                    summaryRow("fees", CurrencyFormatter.formatShort(vm.fees))
                     summaryRow("tip (\(Int(vm.tipPercent))%)", CurrencyFormatter.formatShort(vm.tipAmount))
                 }
 
@@ -123,7 +136,7 @@ struct SplitSummaryView: View {
                         Text(member.name)
                             .font(BBFont.bodyBold)
                             .foregroundStyle(BBColor.primaryText)
-                        Text("\(items.count) items")
+                        Text(memberItemCountLabel(items, member: member))
                             .font(BBFont.caption)
                             .foregroundStyle(BBColor.secondaryText)
                     }
@@ -138,12 +151,19 @@ struct SplitSummaryView: View {
                 if !items.isEmpty {
                     VStack(spacing: 2) {
                         ForEach(items) { item in
-                            HStack {
-                                Text(item.name)
-                                    .font(BBFont.caption)
-                                    .foregroundStyle(BBColor.secondaryText)
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.name)
+                                        .font(BBFont.caption)
+                                        .foregroundStyle(BBColor.secondaryText)
+                                    if item.quantity > 1 {
+                                        Text("\(item.quantity) × \(CurrencyFormatter.formatShort(item.unitPrice))")
+                                            .font(BBFont.small)
+                                            .foregroundStyle(BBColor.secondaryText)
+                                    }
+                                }
                                 Spacer()
-                                Text(CurrencyFormatter.formatShort(item.pricePerPerson))
+                                Text(CurrencyFormatter.formatShort(item.amount(for: member.id)))
                                     .font(BBFont.caption)
                                     .foregroundStyle(BBColor.secondaryText)
                             }
@@ -154,6 +174,12 @@ struct SplitSummaryView: View {
         }
     }
 
+    private func memberItemCountLabel(_ items: [LineItem], member: PartyMember) -> String {
+        let units = items.reduce(0) { $0 + $1.units(for: member.id) }
+        if units == 1 { return "1 item" }
+        return "\(units) items"
+    }
+
     // MARK: - Bottom Bar
 
     private var bottomBar: some View {
@@ -161,7 +187,11 @@ struct SplitSummaryView: View {
             Divider()
             HStack(spacing: BBSpacing.sm) {
                 Button {
+                    #if canImport(UIKit)
                     showShareSheet = true
+                    #else
+                    PaymentService.shared.shareRequestText(vm.generateShareText())
+                    #endif
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 18, weight: .medium))
@@ -183,6 +213,7 @@ struct SplitSummaryView: View {
     }
 }
 
+#if canImport(UIKit)
 // MARK: - Share Sheet
 
 struct ShareSheet: UIViewControllerRepresentable {
@@ -194,6 +225,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
+#endif
 
 #Preview {
     let vm = SplitFlowViewModel()
@@ -209,6 +241,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     ]
     vm.subtotal = 82.00
     vm.tax = 7.28
+    vm.fees = 3.00
 
     return SplitSummaryView().environment(vm)
 }

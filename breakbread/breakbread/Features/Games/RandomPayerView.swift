@@ -13,7 +13,7 @@ struct RandomPayerView: View {
 
     var body: some View {
         VStack(spacing: BBSpacing.xl) {
-            flowHeader(title: "who's paying?", step: nil) {
+            flowHeader(title: "checkout picker", step: nil) {
                 dismiss()
             }
 
@@ -49,6 +49,7 @@ struct RandomPayerView: View {
         .background(BBColor.background)
         .navigationBarHidden(true)
         .onAppear { applySeedIfNeeded() }
+        .dismissKeyboardOnTap()
     }
 
     init(seed: SplitGameSeed? = nil) {
@@ -107,7 +108,7 @@ struct RandomPayerView: View {
                 .font(BBFont.courier(36, weight: .bold))
                 .foregroundStyle(BBColor.primaryText)
 
-            Text("is paying!")
+            Text("handles checkout!")
                 .font(BBFont.sectionHeader)
                 .foregroundStyle(BBColor.secondaryText)
         }

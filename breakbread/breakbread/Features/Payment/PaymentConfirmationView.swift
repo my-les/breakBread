@@ -83,18 +83,33 @@ struct PaymentConfirmationView: View {
     private func persistSplitIfNeeded() {
         guard !hasPersistedSplit else { return }
 
+        let payer = vm.payerMember ?? vm.members.first
+        let payerID = payer?.id ?? vm.payerMemberID
+
+        var memberTotals: [UUID: Double] = [:]
+        for member in vm.members where member.id != payerID {
+            memberTotals[member.id] = vm.totalForMember(member)
+        }
+
         let split = SavedSplit(
             restaurantName: vm.restaurant?.name,
             restaurantPlaceId: vm.restaurant?.id,
             total: vm.total,
             tipPercent: vm.tipPercent,
             memberCount: vm.members.count,
-            userShare: vm.totalForMember(vm.payerMember ?? vm.members.first ?? PartyMember(name: "You")),
-            createdAt: .now
+            userShare: vm.totalForMember(payer ?? PartyMember(name: vm.resolvedCurrentUserName)),
+            createdAt: .now,
+            payerMemberID: payerID,
+            subtotal: vm.subtotal,
+            tax: vm.tax,
+            fees: vm.fees,
+            preferredRequestMethod: vm.preferredRequestMethod.rawValue
         )
 
         split.setLineItems(vm.lineItems)
         split.setMembers(vm.members)
+        split.setRequestStatuses(vm.requestStatuses)
+        split.setMemberTotals(memberTotals)
         modelContext.insert(split)
 
         autoSaveParty()
@@ -136,7 +151,7 @@ struct PaymentConfirmationView: View {
 
     private func autoSaveParty() {
         let realMembers = vm.members.filter {
-            !$0.name.hasPrefix("Person ") && $0.name != "You"
+            !$0.name.hasPrefix("Person ") && !$0.isCurrentUser
         }
         guard realMembers.count >= 1 else { return }
 
