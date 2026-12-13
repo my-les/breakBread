@@ -29,7 +29,114 @@ struct HomeView: View {
         }
         .onAppear {
             splitVM.syncCurrentUserName(appState.currentUser.displayName)
+            consumePendingIntentIfNeeded()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadIntentNavigation)) { note in
+            handleIntentDestination(note.object as? BreakbreadIntentNavigation.Destination)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadEvenSplitRequested)) { note in
+            let count = (note.userInfo?["peopleCount"] as? Int) ?? 2
+            startEvenSplit(peopleCount: count)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadAddPeopleRequested)) { note in
+            let names = note.userInfo?["names"] as? [String] ?? []
+            startPartyWithNames(names)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadTipTaxRequested)) { note in
+            if let tip = note.userInfo?["tipPercent"] as? Double {
+                splitVM.customTipPercent = tip
+            }
+            if let tax = note.userInfo?["taxAmount"] as? Double {
+                splitVM.tax = tax
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadRequestPaymentRequested)) { note in
+            if let raw = note.userInfo?["method"] as? String,
+               let method = RequestMethod(rawValue: raw) {
+                splitVM.preferredRequestMethod = method
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .breakbreadVisualReceiptOpened)) { note in
+            if let vendor = note.userInfo?["vendorName"] as? String, !vendor.isEmpty {
+                splitVM.restaurant = Restaurant(id: UUID().uuidString, name: vendor, address: "")
+            }
+            if let total = note.userInfo?["totalAmount"] as? Double, total > 0 {
+                splitVM.subtotal = total
+            }
+        }
+    }
+
+    private func consumePendingIntentIfNeeded() {
+        guard let destination = BreakbreadIntentNavigation.shared.consume() else { return }
+        handleIntentDestination(destination)
+    }
+
+    private func handleIntentDestination(_ destination: BreakbreadIntentNavigation.Destination?) {
+        guard let destination else { return }
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+
+        switch destination {
+        case .startSplit(let openReceipt):
+            splitVM.reset()
+            splitVM.syncCurrentUserName(appState.currentUser.displayName)
+            splitVM.currentStep = openReceipt ? .scan : .search
+            showingSplitFlow = true
+        case .openSavedSplit(let id):
+            router.selectedTab = .home
+            router.push(.splitDetail(id))
+        case .openSettleFlow(let id):
+            if let id {
+                router.selectedTab = .home
+                router.push(.splitDetail(id))
+            } else {
+                splitVM.reset()
+                splitVM.syncCurrentUserName(appState.currentUser.displayName)
+                splitVM.currentStep = .payment
+                showingSplitFlow = true
+            }
+        case .openPartySetup:
+            splitVM.reset()
+            splitVM.syncCurrentUserName(appState.currentUser.displayName)
+            splitVM.currentStep = .party
+            showingSplitFlow = true
+        case .openAssignItems(let id):
+            if let id {
+                router.push(.splitDetail(id))
+            } else {
+                splitVM.currentStep = .assign
+                showingSplitFlow = true
+            }
+        case .openTipTax(let id):
+            if let id {
+                router.push(.splitDetail(id))
+            } else {
+                splitVM.currentStep = .tip
+                showingSplitFlow = true
+            }
+        }
+    }
+
+    private func startEvenSplit(peopleCount: Int) {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        splitVM.prepareQuickTipMembers(count: peopleCount)
+        splitVM.currentStep = .splitEven
+        splitVM.isQuickTipFlow = true
+        showingSplitFlow = true
+    }
+
+    private func startPartyWithNames(_ names: [String]) {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        var members = [PartyMember(name: splitVM.resolvedCurrentUserName, isCurrentUser: true)]
+        for name in names where name.caseInsensitiveCompare(members[0].name) != .orderedSame {
+            members.append(PartyMember(name: name))
+        }
+        splitVM.members = members
+        splitVM.partyCount = members.count
+        splitVM.payerMemberID = members.first?.id
+        splitVM.currentStep = .party
+        showingSplitFlow = true
     }
 
     // MARK: - Header
