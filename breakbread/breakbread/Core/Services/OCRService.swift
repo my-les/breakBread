@@ -14,7 +14,22 @@ actor OCRService {
     static let shared = OCRService()
 
     func processReceipt(cgImage: CGImage) async throws -> OCRResult {
-        // Production path: backend receipt scanning first.
+        // Prefer on-device Apple Intelligence when available (offline, no per-scan API cost).
+        if #available(iOS 27.0, *) {
+            let foundation = FoundationModelsReceiptService.shared
+            if await foundation.isAvailable {
+                do {
+                    let result = try await foundation.processReceipt(cgImage: cgImage)
+                    if !result.lineItems.isEmpty || result.total > 0 {
+                        return result
+                    }
+                } catch {
+                    // Fall through to existing cloud / Vision paths.
+                }
+            }
+        }
+
+        // Production path: backend receipt scanning.
         if await BackendReceiptService.shared.isConfigured() {
             do {
                 let backendResult = try await BackendReceiptService.shared.scanReceipt(cgImage: cgImage)
@@ -26,7 +41,7 @@ actor OCRService {
             }
         }
 
-        // Try AI vision first (Grok -> GPT-4o/Claude fallback)
+        // Cloud AI vision (Grok -> GPT-4o/Claude fallback)
         if await AIReceiptService.shared.isConfigured {
             do {
                 let result = try await AIReceiptService.shared.processReceipt(cgImage: cgImage)
@@ -38,8 +53,11 @@ actor OCRService {
             }
         }
 
-        // Offline fallback: Apple Vision + regex parser
+        return try await processReceiptVisionOnly(cgImage: cgImage)
+    }
 
+    /// Offline Vision + regex path used as fallback and by Visual Intelligence (no network).
+    func processReceiptVisionOnly(cgImage: CGImage) async throws -> OCRResult {
         let recognizedText = try await recognizeText(in: cgImage)
 
         if recognizedText.isEmpty {

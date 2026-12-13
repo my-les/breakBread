@@ -14,6 +14,9 @@ struct SettingsView: View {
     @State private var showDeleteAlert = false
     @State private var isDeletingAccount = false
     @State private var didLoadProfile = false
+    @State private var financeKitStatus = "checking…"
+    @State private var isMatchingAppleCash = false
+    @State private var financeKitMessage: String?
 
     private let privacyPolicyURL = URL(string: "https://gold-hoodie-55b.notion.site/breakbread-privacy-policy-3500452f5b2080e1a1fafeb44ca2d844")!
     private let termsURL = URL(string: "https://gold-hoodie-55b.notion.site/breakbread-terms-of-conditions-3500452f5b2080649e1bcb6473f4574d")!
@@ -23,6 +26,7 @@ struct SettingsView: View {
             VStack(spacing: BBSpacing.xl) {
                 profileSection
                 paymentAccountsSection
+                appleCashMatchingSection
                 preferencesSection
                 legalSection
                 accountSection
@@ -89,6 +93,77 @@ struct SettingsView: View {
                 saveProfile()
             }
         }
+    }
+
+    // MARK: - Apple Cash matching (FinanceKit)
+
+    private var appleCashMatchingSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("apple cash matching")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            BBCard {
+                VStack(alignment: .leading, spacing: BBSpacing.md) {
+                    Text("auto-mark friends as paid when Apple Cash deposits match unpaid splits. requires FinanceKit entitlement + permission.")
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+
+                    HStack {
+                        Text("status")
+                            .font(BBFont.body)
+                            .foregroundStyle(BBColor.primaryText)
+                        Spacer()
+                        Text(financeKitStatus)
+                            .font(BBFont.caption)
+                            .foregroundStyle(BBColor.secondaryText)
+                    }
+
+                    if let financeKitMessage {
+                        Text(financeKitMessage)
+                            .font(BBFont.caption)
+                            .foregroundStyle(BBColor.secondaryText)
+                    }
+
+                    BBButton(
+                        title: isMatchingAppleCash ? "matching…" : "match apple cash",
+                        style: .secondary,
+                        isLoading: isMatchingAppleCash
+                    ) {
+                        Task { await runAppleCashMatch() }
+                    }
+                    .disabled(isMatchingAppleCash)
+                }
+            }
+        }
+        .task { await refreshFinanceKitStatus() }
+    }
+
+    @MainActor
+    private func refreshFinanceKitStatus() async {
+        let supported = await FinanceKitSettlementService.shared.isSupportedOnThisDevice
+        financeKitStatus = supported ? "available" : "unavailable on this device"
+    }
+
+    @MainActor
+    private func runAppleCashMatch() async {
+        isMatchingAppleCash = true
+        financeKitMessage = nil
+        let result = await FinanceKitSettlementService.shared.matchIncomingPayments(for: nil)
+        switch result {
+        case .unavailable:
+            financeKitMessage = "FinanceKit isn’t available (entitlement, region, or OS)."
+        case .denied:
+            financeKitMessage = "Permission denied. Enable financial data access in Settings."
+        case .matched(let count):
+            financeKitMessage = count == 0
+                ? "No matching deposits found."
+                : "Marked \(count) payment\(count == 1 ? "" : "s") settled."
+            if count > 0 { HapticManager.success() }
+        }
+        isMatchingAppleCash = false
+        await refreshFinanceKitStatus()
     }
 
     // MARK: - Preferences
