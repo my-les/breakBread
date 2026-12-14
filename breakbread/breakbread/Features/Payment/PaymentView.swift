@@ -447,12 +447,16 @@ struct PaymentView: View {
 
     private func openPreferredPaymentAppIfPossible(for member: PartyMember, amount: Double) {
         let note = "breakbread — \(vm.restaurant?.name ?? "dinner")"
-        let handles = payerPaymentHandles()
         switch selectedMethod {
         case .venmo:
-            guard let handle = handles.venmo, !handle.isEmpty else { return }
+            // `txn=charge` requests money from `recipients` — use the debtor’s Venmo when known.
+            guard let handle = member.venmoUsername?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !handle.isEmpty else { return }
             PaymentService.shared.openVenmo(username: handle, amount: amount, note: note)
         case .cashApp:
+            // Cash App deep link pays *to* a cashtag. Prefer opening the payer’s tag so the
+            // debtor can complete payment if they switch to that app from the share sheet.
+            let handles = payerPaymentHandles()
             guard let handle = handles.cashApp, !handle.isEmpty else { return }
             PaymentService.shared.openCashApp(username: handle, amount: amount)
         default:
