@@ -4,6 +4,7 @@ import UIKit
 #if os(macOS)
 import AppKit
 #endif
+import Foundation
 
 enum HapticManager {
     enum ImpactWeight {
@@ -14,7 +15,12 @@ enum HapticManager {
         case success, error, warning
     }
 
+    private static var isEnabled: Bool {
+        UserPreferences.hapticEnabled
+    }
+
     static func impact(_ weight: ImpactWeight = .medium) {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         let style: UIImpactFeedbackGenerator.FeedbackStyle
         switch weight {
@@ -32,6 +38,7 @@ enum HapticManager {
     }
 
     static func notification(_ kind: NotificationKind) {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         let feedback: UINotificationFeedbackGenerator.FeedbackType
         switch kind {
@@ -48,6 +55,7 @@ enum HapticManager {
     }
 
     static func selection() {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         UISelectionFeedbackGenerator().selectionChanged()
         #elseif os(macOS)

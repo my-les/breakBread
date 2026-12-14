@@ -6,11 +6,16 @@ struct SplitHistoryView: View {
     @Environment(Router.self) private var router
     @Query(sort: \SavedSplit.createdAt, order: .reverse) private var splits: [SavedSplit]
     @State private var searchText = ""
+    @State private var showPendingOnly = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
             BBSearchField(text: $searchText, placeholder: "search history")
+                .padding(.horizontal, BBSpacing.lg)
+                .padding(.bottom, BBSpacing.sm)
+
+            filterBar
                 .padding(.horizontal, BBSpacing.lg)
                 .padding(.bottom, BBSpacing.md)
 
@@ -29,10 +34,54 @@ struct SplitHistoryView: View {
                 .font(BBFont.title)
                 .foregroundStyle(BBColor.primaryText)
             Spacer()
+            if pendingCount > 0 {
+                Button {
+                    Task { await remindAll() }
+                } label: {
+                    Text("remind unpaid")
+                        .font(BBFont.captionBold)
+                        .foregroundStyle(BBColor.primaryText)
+                }
+            }
         }
         .padding(.horizontal, BBSpacing.lg)
         .padding(.top, BBSpacing.md)
         .padding(.bottom, BBSpacing.sm)
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: BBSpacing.sm) {
+            filterChip(title: "all", selected: !showPendingOnly) {
+                showPendingOnly = false
+            }
+            filterChip(title: "pending", selected: showPendingOnly) {
+                showPendingOnly = true
+            }
+            Spacer()
+            if pendingCount > 0 {
+                Text("\(pendingCount) unpaid")
+                    .font(BBFont.small)
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+        }
+    }
+
+    private func filterChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(BBFont.captionBold)
+                .foregroundStyle(selected ? BBColor.onAccent : BBColor.primaryText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(selected ? BBColor.accent : BBColor.cardSurface)
+                .clipShape(Capsule())
+                .overlay {
+                    if !selected {
+                        Capsule().strokeBorder(BBColor.border, lineWidth: 1)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyState: some View {
@@ -41,10 +90,10 @@ struct SplitHistoryView: View {
             Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
                 .font(.system(size: 48, weight: .light))
                 .foregroundStyle(BBColor.secondaryText)
-            Text("no splits yet")
+            Text(showPendingOnly ? "no pending splits" : "no splits yet")
                 .font(BBFont.body)
                 .foregroundStyle(BBColor.secondaryText)
-            Text("your split history will appear here")
+            Text(showPendingOnly ? "everyone’s settled up" : "your split history will appear here")
                 .font(BBFont.caption)
                 .foregroundStyle(BBColor.secondaryText)
             Spacer()
@@ -112,11 +161,29 @@ struct SplitHistoryView: View {
         .buttonStyle(.plain)
     }
 
+    private var pendingCount: Int {
+        splits.filter { $0.hasPendingSettlements() }.count
+    }
+
     private var filteredSplits: [SavedSplit] {
-        if searchText.isEmpty { return splits }
-        return splits.filter {
+        var list = Array(splits)
+        if showPendingOnly {
+            list = list.filter { $0.hasPendingSettlements() }
+        }
+        if searchText.isEmpty { return list }
+        return list.filter {
             $0.restaurantName?.localizedCaseInsensitiveContains(searchText) ?? false
         }
+    }
+
+    @MainActor
+    private func remindAll() async {
+        var total = 0
+        for split in splits where split.hasPendingSettlements() {
+            total += await ReminderService.shared.remindAllUnpaid(on: split)
+        }
+        Analytics.shared.track(.remindAll(count: total))
+        if total > 0 { HapticManager.success() }
     }
 }
 

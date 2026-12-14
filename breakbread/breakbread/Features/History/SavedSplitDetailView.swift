@@ -109,6 +109,23 @@ struct SavedSplitDetailView: View {
                             status: statuses[member.id] ?? .notSent
                         )
                     }
+
+                    if split.hasPendingSettlements() {
+                        Button {
+                            Task {
+                                let count = await ReminderService.shared.remindAllUnpaid(on: split)
+                                Analytics.shared.track(.remindAll(count: count))
+                                if count > 0 { HapticManager.success() }
+                            }
+                        } label: {
+                            Text("remind all unpaid")
+                                .font(BBFont.captionBold)
+                                .foregroundStyle(BBColor.primaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, BBSpacing.sm)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }

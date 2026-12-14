@@ -1,12 +1,15 @@
 import SwiftUI
+import SwiftData
 
 struct QuickTipView: View {
+    @Environment(SplitFlowViewModel.self) private var vm
     @Environment(\.splitFlowNav) private var nav
     @Environment(\.dismissSplitFlow) private var dismissFlow
+    @Environment(\.modelContext) private var modelContext
 
     @State private var totalText = ""
     @State private var taxText = ""
-    @State private var selectedPreset: TipPreset = .twenty
+    @State private var selectedPreset: TipPreset = UserPreferences.defaultTipPreset
     @State private var customTipText = ""
     @State private var isCustom = false
 
@@ -45,23 +48,31 @@ struct QuickTipView: View {
                 }
                 .padding(.horizontal, BBSpacing.lg)
                 .padding(.top, BBSpacing.lg)
-                .padding(.bottom, 100)
+                .padding(.bottom, 120)
             }
 
-            VStack(spacing: 0) {
+            VStack(spacing: BBSpacing.sm) {
                 Divider()
-                BBButton(title: "done") {
-                    HapticManager.success()
-                    dismissFlow()
+                BBButton(title: "continue to even split", isDisabled: subtotal <= 0) {
+                    continueToEvenSplit()
                 }
-                .padding(.horizontal, BBSpacing.lg)
-                .padding(.vertical, BBSpacing.md)
+                Button("save tip & close") {
+                    saveTipAndClose()
+                }
+                .font(BBFont.caption)
+                .foregroundStyle(BBColor.secondaryText)
+                .disabled(subtotal <= 0)
             }
+            .padding(.horizontal, BBSpacing.lg)
+            .padding(.vertical, BBSpacing.md)
             .background(BBColor.background)
         }
         .background(BBColor.background)
         .navigationBarHidden(true)
         .dismissKeyboardOnTap()
+        .onAppear {
+            selectedPreset = UserPreferences.defaultTipPreset
+        }
     }
 
     // MARK: - Bill Input
@@ -181,8 +192,51 @@ struct QuickTipView: View {
                 .foregroundStyle(BBColor.primaryText)
         }
     }
+
+    private func applyAmountsToViewModel() {
+        vm.subtotal = subtotal
+        vm.tax = tax
+        vm.fees = 0
+        vm.lineItems = []
+        if isCustom, let custom = Double(customTipText) {
+            vm.customTipPercent = custom
+        } else {
+            vm.selectTipPreset(selectedPreset)
+        }
+    }
+
+    private func continueToEvenSplit() {
+        guard subtotal > 0 else { return }
+        applyAmountsToViewModel()
+        vm.isQuickTipFlow = true
+        if vm.members.count < 2 {
+            vm.prepareQuickTipMembers(count: max(2, vm.partyCount))
+        }
+        HapticManager.tap()
+        nav.advance(.splitEven)
+    }
+
+    private func saveTipAndClose() {
+        guard subtotal > 0 else { return }
+        applyAmountsToViewModel()
+        let split = SavedSplit(
+            restaurantName: "quick tip",
+            total: total,
+            tipPercent: tipPercent,
+            memberCount: 1,
+            userShare: total,
+            subtotal: subtotal,
+            tax: tax,
+            fees: 0
+        )
+        modelContext.insert(split)
+        try? modelContext.save()
+        HapticManager.success()
+        dismissFlow()
+    }
 }
 
 #Preview {
     QuickTipView()
+        .environment(SplitFlowViewModel())
 }

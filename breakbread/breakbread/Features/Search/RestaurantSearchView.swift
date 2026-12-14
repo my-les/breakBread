@@ -13,6 +13,7 @@ struct RestaurantSearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var errorMessage: String?
     @State private var isFallbackMode = false
+    @State private var detailRestaurant: Restaurant?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -77,52 +78,70 @@ struct RestaurantSearchView: View {
         .onDisappear {
             searchTask?.cancel()
         }
+        .sheet(item: $detailRestaurant) { restaurant in
+            NavigationStack {
+                RestaurantDetailView(restaurant: restaurant) {
+                    vm.restaurant = restaurant
+                    selectRestaurant(restaurant)
+                }
+            }
+        }
     }
 
     private func restaurantRow(_ restaurant: Restaurant) -> some View {
-        Button {
-            HapticManager.selection()
-            vm.restaurant = restaurant
-            selectRestaurant(restaurant)
-        } label: {
-            HStack(spacing: BBSpacing.md) {
-                RoundedRectangle(cornerRadius: BBRadius.sm)
-                    .fill(BBColor.cardSurface)
-                    .frame(width: 48, height: 48)
-                    .overlay {
-                        Text(String(restaurant.name.prefix(1)))
-                            .font(BBFont.sectionHeader)
-                            .foregroundStyle(BBColor.secondaryText)
-                    }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(restaurant.name)
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    HStack(spacing: BBSpacing.xs) {
-                        Text(restaurant.category)
-                        Text("·")
-                        Text(restaurant.priceLevelString)
-                        if restaurant.rating > 0 {
-                            Text("·")
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 10))
-                            Text(String(format: "%.1f", restaurant.rating))
+        HStack(spacing: BBSpacing.md) {
+            Button {
+                HapticManager.selection()
+                vm.restaurant = restaurant
+                selectRestaurant(restaurant)
+            } label: {
+                HStack(spacing: BBSpacing.md) {
+                    RoundedRectangle(cornerRadius: BBRadius.sm)
+                        .fill(BBColor.cardSurface)
+                        .frame(width: 48, height: 48)
+                        .overlay {
+                            Text(String(restaurant.name.prefix(1)))
+                                .font(BBFont.sectionHeader)
+                                .foregroundStyle(BBColor.secondaryText)
                         }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(restaurant.name)
+                            .font(BBFont.bodyBold)
+                            .foregroundStyle(BBColor.primaryText)
+                        HStack(spacing: BBSpacing.xs) {
+                            Text(restaurant.category)
+                            Text("·")
+                            Text(restaurant.priceLevelString)
+                            if restaurant.rating > 0 {
+                                Text("·")
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 10))
+                                Text(String(format: "%.1f", restaurant.rating))
+                            }
+                        }
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
                     }
-                    .font(BBFont.caption)
-                    .foregroundStyle(BBColor.secondaryText)
+
+                    Spacer(minLength: 0)
                 }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(BBColor.secondaryText)
             }
-            .padding(.horizontal, BBSpacing.lg)
-            .padding(.vertical, BBSpacing.md)
+            .buttonStyle(.plain)
+
+            Button {
+                detailRestaurant = restaurant
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(BBColor.secondaryText)
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("restaurant details")
         }
+        .padding(.horizontal, BBSpacing.lg)
+        .padding(.vertical, BBSpacing.md)
     }
 
     private var skipOption: some View {

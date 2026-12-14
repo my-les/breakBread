@@ -34,6 +34,7 @@ struct SplitFlowView: View {
         case .summary: SplitSummaryView()
         case .payment: PaymentView()
         case .menuPicker: MenuPickerView(sections: vm.restaurantMenu)
+        case .games: SplitGamesHubView()
         }
     }
 

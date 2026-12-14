@@ -339,4 +339,35 @@ class ReminderService {
     func cancelAllReminders() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
+
+    /// Schedules a short reminder for every unpaid recipient on a saved split.
+    @discardableResult
+    func remindAllUnpaid(
+        on split: SavedSplit,
+        delayMinutes: Int = 60
+    ) async -> Int {
+        let granted = await requestPermission()
+        guard granted else { return 0 }
+
+        let members = split.getMembers()
+        let totals = split.getMemberTotals()
+        let statuses = split.getRequestStatuses()
+        let payerID = split.payerMemberID
+        var count = 0
+
+        for member in members {
+            if let payerID, member.id == payerID { continue }
+            if statuses[member.id] == .paid { continue }
+            let amount = totals[member.id] ?? 0
+            guard amount > 0 else { continue }
+            scheduleReminder(
+                for: member.name,
+                amount: amount,
+                restaurantName: split.restaurantName,
+                delayMinutes: delayMinutes
+            )
+            count += 1
+        }
+        return count
+    }
 }

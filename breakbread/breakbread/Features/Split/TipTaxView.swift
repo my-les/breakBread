@@ -37,6 +37,9 @@ struct TipTaxView: View {
         .onAppear {
             taxText = vm.tax > 0 ? String(format: "%.2f", vm.tax) : ""
             feesText = vm.fees > 0 ? String(format: "%.2f", vm.fees) : ""
+            if vm.customTipPercent == nil {
+                vm.selectTipPreset(UserPreferences.defaultTipPreset)
+            }
         }
         .dismissKeyboardOnTap()
     }

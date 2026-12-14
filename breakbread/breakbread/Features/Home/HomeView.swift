@@ -149,11 +149,14 @@ struct HomeView: View {
 
             Spacer()
 
-            ShareLink(item: "Split bills with friends — fast. Check out breakbread. https://apps.apple.com/us/app/breakbread/id6762734515") {
+            ShareLink(item: ShareAttribution.homeShareMessage()) {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(BBColor.primaryText)
             }
+            .simultaneousGesture(TapGesture().onEnded {
+                Analytics.shared.track(.shareTapped(channel: ShareAttribution.Channel.appStoreHome.rawValue))
+            })
         }
         .padding(.top, BBSpacing.md)
     }
@@ -213,10 +216,43 @@ struct HomeView: View {
 
     private var recentSplitsSection: some View {
         VStack(alignment: .leading, spacing: BBSpacing.md) {
-            Text("recent")
-                .font(BBFont.captionBold)
-                .foregroundStyle(BBColor.secondaryText)
-                .tracking(1)
+            HStack {
+                Text("recent")
+                    .font(BBFont.captionBold)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .tracking(1)
+                Spacer()
+                if !savedSplits.isEmpty {
+                    Button("see all") {
+                        router.push(.splitHistory)
+                    }
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+                }
+            }
+
+            if !pendingSplits.isEmpty {
+                Button {
+                    Task { await remindAllUnpaidOnHome() }
+                } label: {
+                    HStack {
+                        Image(systemName: "bell")
+                            .font(.system(size: 14))
+                        Text("remind all unpaid (\(pendingSplits.count))")
+                            .font(BBFont.captionBold)
+                        Spacer()
+                    }
+                    .foregroundStyle(BBColor.primaryText)
+                    .padding(BBSpacing.md)
+                    .background(BBColor.cardSurface)
+                    .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: BBRadius.md)
+                            .strokeBorder(BBColor.border, lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
 
             if recentSplits.isEmpty {
                 BBCard {
@@ -237,6 +273,20 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    private var pendingSplits: [SavedSplit] {
+        savedSplits.filter { $0.hasPendingSettlements() }
+    }
+
+    @MainActor
+    private func remindAllUnpaidOnHome() async {
+        var total = 0
+        for split in pendingSplits {
+            total += await ReminderService.shared.remindAllUnpaid(on: split)
+        }
+        Analytics.shared.track(.remindAll(count: total))
+        if total > 0 { HapticManager.success() }
     }
 
     private func recentSplitRow(_ split: SavedSplit) -> some View {

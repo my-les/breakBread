@@ -9,8 +9,8 @@ struct SettingsView: View {
     @State private var displayName = ""
     @State private var venmoUsername = ""
     @State private var cashAppUsername = ""
-    @State private var defaultTip: TipPreset = .twenty
-    @State private var hapticEnabled = true
+    @AppStorage(UserPreferences.defaultTipPercentKey) private var defaultTipPercent: Double = TipPreset.twenty.rawValue
+    @AppStorage(UserPreferences.hapticEnabledKey) private var hapticEnabled = true
     @State private var showDeleteAlert = false
     @State private var isDeletingAccount = false
     @State private var didLoadProfile = false
@@ -182,7 +182,7 @@ struct SettingsView: View {
                             .font(BBFont.body)
                             .foregroundStyle(BBColor.primaryText)
                         Spacer()
-                        Picker("", selection: $defaultTip) {
+                        Picker("", selection: defaultTipBinding) {
                             ForEach(TipPreset.allCases) { preset in
                                 Text(preset.label).tag(preset)
                             }
@@ -202,6 +202,13 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var defaultTipBinding: Binding<TipPreset> {
+        Binding(
+            get: { TipPreset(rawValue: defaultTipPercent) ?? .twenty },
+            set: { defaultTipPercent = $0.rawValue }
+        )
     }
 
     // MARK: - Account

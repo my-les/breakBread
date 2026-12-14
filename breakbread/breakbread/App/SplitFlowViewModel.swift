@@ -9,7 +9,7 @@ class SplitFlowViewModel {
     var subtotal: Double = 0
     var tax: Double = 0
     var fees: Double = 0
-    var tipPreset: TipPreset = .twenty
+    var tipPreset: TipPreset = UserPreferences.defaultTipPreset
     var customTipPercent: Double?
     /// JPEG/PNG (or other bitmap) bytes for the receipt preview and OCR.
     var receiptImageData: Data?
