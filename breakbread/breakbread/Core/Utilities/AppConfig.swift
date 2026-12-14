@@ -21,6 +21,16 @@ enum AppConfig {
         value(for: "ANTHROPIC_API_KEY")
     }
 
+    /// Optional TelemetryDeck (or similar) app ID — when set, Analytics uses debug logging until an SDK sink is plugged in.
+    static var telemetryAppID: String? {
+        value(for: "TELEMETRYDECK_APP_ID")
+    }
+
+    /// App Store Connect campaign provider token (`pt`). Placeholder until Myles fills it in.
+    static var appStoreProviderToken: String? {
+        value(for: "APP_STORE_PROVIDER_TOKEN")
+    }
+
     static var backendReceiptScanPath: String {
         value(for: "BREAKBREAD_RECEIPT_SCAN_PATH") ?? "/v1/receipts/scan"
     }

@@ -16,6 +16,13 @@ struct ReceiptCaptureView: View {
     @State private var errorMessage = ""
     @State private var cameraPermission: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var showingFileImporter = false
+    @State private var showingScanGame: ScanWaitGame?
+
+    private enum ScanWaitGame: String, Identifiable {
+        case guess
+        case picker
+        var id: String { rawValue }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,11 +47,15 @@ struct ReceiptCaptureView: View {
                         Task { await processReceipt() }
                     }
 
-                    Button("retake") {
-                        vm.receiptImageData = nil
+                    if isProcessing {
+                        scanWaitGames
+                    } else {
+                        Button("retake") {
+                            vm.receiptImageData = nil
+                        }
+                        .font(BBFont.body)
+                        .foregroundStyle(BBColor.secondaryText)
                     }
-                    .font(BBFont.body)
-                    .foregroundStyle(BBColor.secondaryText)
                 }
                 .padding(.horizontal, BBSpacing.lg)
                 .padding(.bottom, BBSpacing.lg)
@@ -76,6 +87,60 @@ struct ReceiptCaptureView: View {
             Button("ok") {}
         } message: {
             Text(errorMessage)
+        }
+        .sheet(item: $showingScanGame) { game in
+            NavigationStack {
+                switch game {
+                case .guess:
+                    GuessTheBillView(seed: scanGameSeed)
+                case .picker:
+                    RandomPayerView(seed: scanGameSeed)
+                }
+            }
+        }
+    }
+
+    private var scanGameSeed: SplitGameSeed {
+        SplitGameSeed(
+            memberNames: vm.members.map(\.name),
+            subtotal: vm.subtotal,
+            tax: vm.tax
+        )
+    }
+
+    private var scanWaitGames: some View {
+        VStack(spacing: BBSpacing.sm) {
+            Text("scanning — play a quick round?")
+                .font(BBFont.caption)
+                .foregroundStyle(BBColor.secondaryText)
+
+            HStack(spacing: BBSpacing.sm) {
+                Button {
+                    Analytics.shared.track(.gamePlayed(name: "guess_while_scan"))
+                    showingScanGame = .guess
+                } label: {
+                    Text("guess the bill")
+                        .font(BBFont.captionBold)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .foregroundStyle(BBColor.primaryText)
+                        .background(BBColor.cardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+                }
+
+                Button {
+                    Analytics.shared.track(.gamePlayed(name: "picker_while_scan"))
+                    showingScanGame = .picker
+                } label: {
+                    Text("checkout picker")
+                        .font(BBFont.captionBold)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .foregroundStyle(BBColor.primaryText)
+                        .background(BBColor.cardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+                }
+            }
         }
     }
 
@@ -223,6 +288,7 @@ struct ReceiptCaptureView: View {
     private func processReceipt() async {
         guard let data = vm.receiptImageData else { return }
         isProcessing = true
+        Analytics.shared.track(.scanStarted)
 
         do {
             let result = try await ReceiptOCRPipeline.processReceiptImage(data: data)
@@ -231,6 +297,11 @@ struct ReceiptCaptureView: View {
                 if result.lineItems.isEmpty {
                     vm.ocrError = "No line items were found. Try a clearer photo or add items manually."
                 }
+                Analytics.shared.track(.scanSucceeded(
+                    itemCount: result.lineItems.count,
+                    confidence: result.validation?.confidence,
+                    hadMismatch: result.validation?.hasMismatch ?? false
+                ))
                 isProcessing = false
                 nav.advance(.review)
             }
@@ -241,6 +312,7 @@ struct ReceiptCaptureView: View {
                 vm.ocrError = message
                 errorMessage = message
                 showError = true
+                Analytics.shared.track(.scanFailed(message: message))
             }
         }
     }

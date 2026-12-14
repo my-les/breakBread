@@ -31,5 +31,10 @@
 	<string></string>
 	<key>ANTHROPIC_API_KEY</key>
 	<string></string>
+	<key>TELEMETRYDECK_APP_ID</key>
+	<string></string>
+	<!-- Replace YOUR_PROVIDER_TOKEN in AppConfig / Secrets when App Store Connect campaign is created -->
+	<key>APP_STORE_PROVIDER_TOKEN</key>
+	<string></string>
 </dict>
 </plist>

@@ -31,7 +31,7 @@ struct SplitSummaryView: View {
         .navigationBarHidden(true)
         #if canImport(UIKit)
         .sheet(isPresented: $showShareSheet) {
-            ShareSheet(text: vm.generateShareText())
+            ShareSheet(text: ShareAttribution.decorateShareText(vm.generateShareText(), channel: .splitSummary))
         }
         #endif
     }
@@ -185,25 +185,41 @@ struct SplitSummaryView: View {
     private var bottomBar: some View {
         VStack(spacing: 0) {
             Divider()
-            HStack(spacing: BBSpacing.sm) {
+            VStack(spacing: BBSpacing.sm) {
+                HStack(spacing: BBSpacing.sm) {
                 Button {
-                    #if canImport(UIKit)
-                    showShareSheet = true
-                    #else
-                    PaymentService.shared.shareRequestText(vm.generateShareText())
-                    #endif
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 56, height: 56)
-                        .foregroundStyle(BBColor.primaryText)
-                        .background(BBColor.cardSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+                        Analytics.shared.track(.shareTapped(channel: ShareAttribution.Channel.splitSummary.rawValue))
+                        #if canImport(UIKit)
+                        showShareSheet = true
+                        #else
+                        PaymentService.shared.shareRequestText(
+                            ShareAttribution.decorateShareText(vm.generateShareText(), channel: .splitSummary)
+                        )
+                        #endif
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 56, height: 56)
+                            .foregroundStyle(BBColor.primaryText)
+                            .background(BBColor.cardSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+                    }
+
+                    BBButton(title: "request payment") {
+                        HapticManager.tap()
+                        nav.advance(.payment)
+                    }
                 }
 
-                BBButton(title: "request payment") {
+                Button {
                     HapticManager.tap()
-                    nav.advance(.payment)
+                    Analytics.shared.track(.gamePlayed(name: "split_games_hub"))
+                    nav.advance(.games)
+                } label: {
+                    Text("party games with this bill")
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                        .underline()
                 }
             }
             .padding(.horizontal, BBSpacing.lg)

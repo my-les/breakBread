@@ -361,11 +361,24 @@ struct PaymentView: View {
 
         return VStack(spacing: 0) {
             Divider()
-            BBButton(title: allSettled ? "done — all settled!" : "finish", isDisabled: selectedPayerID == nil) {
-                HapticManager.success()
-                vm.preferredRequestMethod = selectedMethod
-                ReminderService.shared.cancelAllReminders()
-                nav.advance(.confirmation)
+            VStack(spacing: BBSpacing.sm) {
+                BBButton(title: allSettled ? "done — all settled!" : "finish", isDisabled: selectedPayerID == nil) {
+                    HapticManager.success()
+                    vm.preferredRequestMethod = selectedMethod
+                    ReminderService.shared.cancelAllReminders()
+                    nav.advance(.confirmation)
+                }
+
+                Button {
+                    HapticManager.tap()
+                    Analytics.shared.track(.gamePlayed(name: "split_games_hub"))
+                    nav.advance(.games)
+                } label: {
+                    Text("play a round while you wait")
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                        .underline()
+                }
             }
             .padding(.horizontal, BBSpacing.lg)
             .padding(.vertical, BBSpacing.md)
@@ -415,10 +428,10 @@ struct PaymentView: View {
             pendingMessageCompose = PendingMessageCompose(
                 memberID: member.id,
                 recipients: recipients,
-                body: body
+                body: ShareAttribution.decorateShareText(body, channel: .paymentRequest)
             )
         case .shareText(let text):
-            pendingShareText = text
+            pendingShareText = ShareAttribution.decorateShareText(text, channel: .paymentRequest)
             vm.markRequestSent(for: member)
             HapticManager.tap()
         case .openedMessagesApp:
@@ -426,6 +439,25 @@ struct PaymentView: View {
             HapticManager.tap()
         }
 
+        // Prefer native Venmo / Cash App deep links when that method is selected.
+        openPreferredPaymentAppIfPossible(for: member, amount: amount)
+
+        Analytics.shared.track(.requestSent(method: selectedMethod.rawValue))
+    }
+
+    private func openPreferredPaymentAppIfPossible(for member: PartyMember, amount: Double) {
+        let note = "breakbread — \(vm.restaurant?.name ?? "dinner")"
+        let handles = payerPaymentHandles()
+        switch selectedMethod {
+        case .venmo:
+            guard let handle = handles.venmo, !handle.isEmpty else { return }
+            PaymentService.shared.openVenmo(username: handle, amount: amount, note: note)
+        case .cashApp:
+            guard let handle = handles.cashApp, !handle.isEmpty else { return }
+            PaymentService.shared.openCashApp(username: handle, amount: amount)
+        default:
+            break
+        }
     }
 
     private struct PendingMessageCompose: Identifiable {
