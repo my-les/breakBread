@@ -15,6 +15,9 @@ class SplitFlowViewModel {
     var receiptImageData: Data?
     var isProcessingReceipt = false
     var ocrError: String?
+    /// Lines flagged after OCR validation / low confidence (review UI).
+    var uncertainLineIDs: Set<UUID> = []
+    var receiptValidation: ReceiptValidationResult?
     var currentStep: SplitStep = .search
     var partyCount: Int = 2
     var isQuickTipFlow = false
@@ -145,6 +148,14 @@ class SplitFlowViewModel {
         lineItems = result.lineItems
         subtotal = result.subtotal > 0 ? result.subtotal : lineItems.reduce(0) { $0 + $1.price }
         tax = result.tax
+        fees = result.fees
+        if result.tip > 0 {
+            // Printed tip → approximate tip percent for the tip step; user can still change it.
+            let base = subtotal > 0 ? subtotal : 1
+            customTipPercent = (result.tip / base) * 100
+        }
+        uncertainLineIDs = result.uncertainLineIDs
+        receiptValidation = result.validation
         if let name = result.vendorName, restaurant == nil {
             restaurant = Restaurant(id: UUID().uuidString, name: name, address: "")
         }
@@ -242,6 +253,8 @@ class SplitFlowViewModel {
         receiptImageData = nil
         isProcessingReceipt = false
         ocrError = nil
+        uncertainLineIDs = []
+        receiptValidation = nil
         currentStep = .search
         partyCount = 2
         isQuickTipFlow = false
