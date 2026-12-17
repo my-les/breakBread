@@ -115,6 +115,7 @@ struct PaymentConfirmationView: View {
         autoSaveParty()
         saveCrowdsourcedMenuItems()
         hasPersistedSplit = true
+        Analytics.shared.track(.splitCompleted(memberCount: vm.members.count, total: vm.total))
     }
 
     private func saveCrowdsourcedMenuItems() {

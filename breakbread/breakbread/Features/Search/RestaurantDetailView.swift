@@ -3,12 +3,22 @@ import SwiftData
 
 struct RestaurantDetailView: View {
     let restaurant: Restaurant
+    var onSelectForSplit: (() -> Void)?
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Environment(SplitFlowViewModel.self) private var vm
+    @Environment(\.openURL) private var openURL
 
-    @State private var isFavorite = false
-    @State private var isWishlisted = false
+    @Query private var favorites: [FavoriteRestaurant]
+    @Query private var wishlist: [WishlistRestaurant]
+
+    private var isFavorite: Bool {
+        favorites.contains { $0.placeId == restaurant.id }
+    }
+
+    private var isWishlisted: Bool {
+        wishlist.contains { $0.placeId == restaurant.id }
+    }
 
     var body: some View {
         ScrollView {
@@ -16,15 +26,30 @@ struct RestaurantDetailView: View {
                 headerImage
                 restaurantInfo
                 actionButtons
+                bookingLinks
                 detailsSection
+
+                if let onSelectForSplit {
+                    BBButton(title: "use for this split") {
+                        HapticManager.tap()
+                        onSelectForSplit()
+                        dismiss()
+                    }
+                    .padding(.horizontal, BBSpacing.lg)
+                }
             }
             .padding(.bottom, BBSpacing.xxl)
         }
         .background(BBColor.background)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("close") { dismiss() }
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+        }
     }
-
-    // MARK: - Header
 
     private var headerImage: some View {
         ZStack(alignment: .bottomLeading) {
@@ -36,16 +61,8 @@ struct RestaurantDetailView: View {
                         .font(BBFont.courier(72, weight: .bold))
                         .foregroundStyle(BBColor.border)
                 }
-
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.4)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
         }
     }
-
-    // MARK: - Info
 
     private var restaurantInfo: some View {
         VStack(alignment: .leading, spacing: BBSpacing.sm) {
@@ -54,7 +71,7 @@ struct RestaurantDetailView: View {
                 .foregroundStyle(BBColor.primaryText)
 
             HStack(spacing: BBSpacing.sm) {
-                Label(restaurant.category, systemImage: "fork.knife")
+                Label(restaurant.category.isEmpty ? "restaurant" : restaurant.category, systemImage: "fork.knife")
                 Text("·")
                 Text(restaurant.priceLevelString)
                 if restaurant.rating > 0 {
@@ -65,20 +82,19 @@ struct RestaurantDetailView: View {
             .font(BBFont.caption)
             .foregroundStyle(BBColor.secondaryText)
 
-            Text(restaurant.address)
-                .font(BBFont.caption)
-                .foregroundStyle(BBColor.secondaryText)
+            if !restaurant.address.isEmpty {
+                Text(restaurant.address)
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+            }
         }
         .padding(.horizontal, BBSpacing.lg)
     }
 
-    // MARK: - Actions
-
     private var actionButtons: some View {
         HStack(spacing: BBSpacing.sm) {
             Button {
-                isFavorite.toggle()
-                HapticManager.tap()
+                toggleFavorite()
             } label: {
                 Label(
                     isFavorite ? "saved" : "save",
@@ -93,8 +109,7 @@ struct RestaurantDetailView: View {
             }
 
             Button {
-                isWishlisted.toggle()
-                HapticManager.tap()
+                toggleWishlist()
             } label: {
                 Label(
                     isWishlisted ? "wishlisted" : "wishlist",
@@ -113,7 +128,50 @@ struct RestaurantDetailView: View {
         .padding(.horizontal, BBSpacing.lg)
     }
 
-    // MARK: - Details
+    private var bookingLinks: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("open in")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            VStack(spacing: BBSpacing.sm) {
+                linkRow(title: "apple maps", subtitle: "directions & place card") {
+                    openMaps()
+                }
+                linkRow(title: "opentable", subtitle: "search reservations") {
+                    openSearchURL(host: "www.opentable.com", path: "/s", queryKey: "term")
+                }
+                linkRow(title: "resy", subtitle: "search reservations") {
+                    openSearchURL(host: "resy.com", path: "/cities", queryKey: "query")
+                }
+            }
+        }
+        .padding(.horizontal, BBSpacing.lg)
+    }
+
+    private func linkRow(title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                    Text(subtitle)
+                        .font(BBFont.small)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+            .padding(BBSpacing.md)
+            .background(BBColor.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
+        }
+        .buttonStyle(.plain)
+    }
 
     private var detailsSection: some View {
         VStack(alignment: .leading, spacing: BBSpacing.md) {
@@ -124,8 +182,10 @@ struct RestaurantDetailView: View {
 
             BBCard {
                 VStack(alignment: .leading, spacing: BBSpacing.md) {
-                    detailRow(icon: "mappin", text: restaurant.address)
-                    detailRow(icon: "tag.fill", text: restaurant.category)
+                    if !restaurant.address.isEmpty {
+                        detailRow(icon: "mappin", text: restaurant.address)
+                    }
+                    detailRow(icon: "tag.fill", text: restaurant.category.isEmpty ? "restaurant" : restaurant.category)
                     detailRow(icon: "dollarsign.circle", text: restaurant.priceLevelString)
                     if restaurant.rating > 0 {
                         detailRow(icon: "star.fill", text: "\(String(format: "%.1f", restaurant.rating)) rating")
@@ -147,6 +207,56 @@ struct RestaurantDetailView: View {
                 .foregroundStyle(BBColor.primaryText)
         }
     }
+
+    private func toggleFavorite() {
+        if let existing = favorites.first(where: { $0.placeId == restaurant.id }) {
+            modelContext.delete(existing)
+        } else {
+            modelContext.insert(FavoriteRestaurant(restaurant: restaurant))
+        }
+        try? modelContext.save()
+        HapticManager.tap()
+    }
+
+    private func toggleWishlist() {
+        if let existing = wishlist.first(where: { $0.placeId == restaurant.id }) {
+            modelContext.delete(existing)
+        } else {
+            modelContext.insert(WishlistRestaurant(restaurant: restaurant))
+        }
+        try? modelContext.save()
+        HapticManager.tap()
+    }
+
+    private func openMaps() {
+        var components = URLComponents(string: "https://maps.apple.com/")
+        var items: [URLQueryItem] = [
+            URLQueryItem(name: "q", value: restaurant.name)
+        ]
+        if !restaurant.address.isEmpty {
+            items = [URLQueryItem(name: "address", value: "\(restaurant.name), \(restaurant.address)")]
+        }
+        if restaurant.latitude != 0 || restaurant.longitude != 0 {
+            items.append(URLQueryItem(name: "ll", value: "\(restaurant.latitude),\(restaurant.longitude)"))
+        }
+        components?.queryItems = items
+        if let url = components?.url {
+            openURL(url)
+        }
+    }
+
+    /// Plain web search URLs only — no unofficial OpenTable/Resy APIs.
+    private func openSearchURL(host: String, path: String, queryKey: String) {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host
+        components.path = path
+        let query = [restaurant.name, restaurant.address].filter { !$0.isEmpty }.joined(separator: " ")
+        components.queryItems = [URLQueryItem(name: queryKey, value: query)]
+        if let url = components.url {
+            openURL(url)
+        }
+    }
 }
 
 #Preview {
@@ -161,6 +271,5 @@ struct RestaurantDetailView: View {
                 rating: 4.7
             )
         )
-        .environment(SplitFlowViewModel())
     }
 }

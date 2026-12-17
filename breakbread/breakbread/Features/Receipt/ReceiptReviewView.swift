@@ -34,6 +34,10 @@ struct ReceiptReviewView: View {
                         restaurantHeader
                     }
 
+                    if let validation = vm.receiptValidation, validation.hasMismatch {
+                        validationBanner(validation)
+                    }
+
                     if vm.lineItems.isEmpty {
                         Button {
                             vm.ocrError = nil
@@ -86,6 +90,24 @@ struct ReceiptReviewView: View {
         .sheet(isPresented: $showingRescanSheet) {
             ReceiptRescanSheet()
         }
+    }
+
+    private func validationBanner(_ validation: ReceiptValidationResult) -> some View {
+        BBCardOutlined {
+            VStack(alignment: .leading, spacing: BBSpacing.xs) {
+                Text("worth a second look")
+                    .font(BBFont.captionBold)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .tracking(1)
+                Text(validation.summaryLine)
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.primaryText)
+                Text("tap a flagged line to edit — totals stay yours to confirm.")
+                    .font(BBFont.small)
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+        }
+        .padding(.horizontal, BBSpacing.lg)
     }
 
     // MARK: - Restaurant Header
@@ -178,11 +200,25 @@ struct ReceiptReviewView: View {
                     if editingItemID == item.id { applyLiveEditFromFields(for: item) }
                 }
             } else {
+                let uncertain = vm.uncertainLineIDs.contains(item.id)
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name)
-                            .font(BBFont.body)
-                            .foregroundStyle(BBColor.primaryText)
+                        HStack(spacing: BBSpacing.xs) {
+                            Text(item.name)
+                                .font(BBFont.body)
+                                .foregroundStyle(BBColor.primaryText)
+                            if uncertain {
+                                Text("check")
+                                    .font(BBFont.small)
+                                    .foregroundStyle(BBColor.secondaryText)
+                                    .tracking(0.5)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .overlay {
+                                        Capsule().strokeBorder(BBColor.border, lineWidth: 1)
+                                    }
+                            }
+                        }
                         if item.quantity > 1 {
                             Text("\(item.quantity) × \(CurrencyFormatter.formatShort(item.unitPrice)) each")
                                 .font(BBFont.caption)
@@ -217,6 +253,14 @@ struct ReceiptReviewView: View {
                 }
                 .padding(.horizontal, BBSpacing.lg)
                 .padding(.vertical, BBSpacing.sm)
+                .background(uncertain ? BBColor.cardSurface.opacity(0.9) : Color.clear)
+                .overlay(alignment: .leading) {
+                    if uncertain {
+                        Rectangle()
+                            .fill(BBColor.secondaryText.opacity(0.35))
+                            .frame(width: 2)
+                    }
+                }
                 .contentShape(Rectangle())
                 .onTapGesture {
                     startEditing(item)

@@ -5,21 +5,38 @@ struct OCRResult {
     var lineItems: [LineItem]
     var subtotal: Double
     var tax: Double
+    /// Tip printed on the receipt when available (not the user’s tip preset).
+    var tip: Double = 0
+    var fees: Double = 0
     var total: Double
     var vendorName: String?
     var rawLines: [String]
+    /// Per-line model/OCR confidence keyed by `LineItem.id` (0…1).
+    var lineConfidences: [UUID: Double] = [:]
+    /// Arithmetic validation after parsing.
+    var validation: ReceiptValidationResult?
+    /// Lines worth a second look (low confidence or validation mismatch).
+    var uncertainLineIDs: Set<UUID> = []
+    /// Diagnostic notes from Vision document pre-read, etc.
+    var pipelineNotes: [String] = []
 }
 
 actor OCRService {
     static let shared = OCRService()
 
-    func processReceipt(cgImage: CGImage) async throws -> OCRResult {
+    func processReceipt(
+        cgImage: CGImage,
+        documentContextLines: [String] = []
+    ) async throws -> OCRResult {
         // Prefer on-device Apple Intelligence when available (offline, no per-scan API cost).
         if #available(iOS 27.0, *) {
             let foundation = FoundationModelsReceiptService.shared
             if await foundation.isAvailable {
                 do {
-                    let result = try await foundation.processReceipt(cgImage: cgImage)
+                    let result = try await foundation.processReceipt(
+                        cgImage: cgImage,
+                        documentContextLines: documentContextLines
+                    )
                     if !result.lineItems.isEmpty || result.total > 0 {
                         return result
                     }
