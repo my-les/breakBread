@@ -216,7 +216,7 @@ struct SplitSummaryView: View {
                     Analytics.shared.track(.gamePlayed(name: "split_games_hub"))
                     nav.advance(.games)
                 } label: {
-                    Text("party games with this bill")
+                    Text("play who pays")
                         .font(BBFont.caption)
                         .foregroundStyle(BBColor.secondaryText)
                         .underline()

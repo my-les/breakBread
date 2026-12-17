@@ -49,6 +49,21 @@ enum AppConfig {
         isBackendConfigured || xAIAPIKey != nil || openAIAPIKey != nil || anthropicAPIKey != nil
     }
 
+    /// Guest item-claim links. Off until companion hosting is wired (see Docs/GUEST_CLAIM.md).
+    /// Flip via Info.plist / env `BREAKBREAD_GUEST_CLAIM_ENABLED=1` for local experiments.
+    static var isGuestClaimEnabled: Bool {
+        guard let raw = value(for: "BREAKBREAD_GUEST_CLAIM_ENABLED") else { return false }
+        switch raw.lowercased() {
+        case "1", "true", "yes", "on": return true
+        default: return false
+        }
+    }
+
+    /// Optional override for the static companion claim page origin (default https://ysdwysd.com).
+    static var guestClaimCompanionOrigin: String? {
+        value(for: "BREAKBREAD_GUEST_CLAIM_ORIGIN")
+    }
+
     static func backendURL(path: String) -> URL? {
         guard let backendBaseURL, !backendBaseURL.isEmpty else { return nil }
         let base = backendBaseURL.hasSuffix("/") ? String(backendBaseURL.dropLast()) : backendBaseURL

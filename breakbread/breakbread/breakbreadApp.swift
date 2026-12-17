@@ -31,7 +31,20 @@ struct breakbreadApp: App {
                 }
             }
             .onAppear { startApp() }
+            .onOpenURL { url in
+                handleIncomingURL(url)
+            }
         }
+    }
+
+    /// Guest-claim deep links (`breakbread://claim#…`). Full merge-back waits on companion hosting.
+    private func handleIncomingURL(_ url: URL) {
+        guard AppConfig.isGuestClaimEnabled else { return }
+        guard url.scheme == "breakbread", url.host == "claim" else { return }
+        let fragment = url.fragment ?? ""
+        guard !fragment.isEmpty, GuestClaimURLBuilder.decode(fragmentOrPayload: fragment) != nil else { return }
+        // Scaffold: payload validated. Surface wiring lands with companion hosting (Docs/GUEST_CLAIM.md).
+        Analytics.shared.track(.shareTapped(channel: "guest_claim_open"))
     }
 
     private func startApp() {

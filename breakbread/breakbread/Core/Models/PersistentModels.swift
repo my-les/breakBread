@@ -20,6 +20,8 @@ class SavedSplit {
     var requestStatusesJSON: Data?
     var memberTotalsJSON: Data?
     var preferredRequestMethod: String?
+    /// Links this dinner to a saved party. Optional for safe migration of older splits.
+    var partyID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -34,7 +36,8 @@ class SavedSplit {
         subtotal: Double = 0,
         tax: Double = 0,
         fees: Double = 0,
-        preferredRequestMethod: String? = nil
+        preferredRequestMethod: String? = nil,
+        partyID: UUID? = nil
     ) {
         self.id = id
         self.restaurantName = restaurantName
@@ -49,6 +52,16 @@ class SavedSplit {
         self.tax = tax
         self.fees = fees
         self.preferredRequestMethod = preferredRequestMethod
+        self.partyID = partyID
+    }
+
+    /// Unpaid amount still owed to the payer on this dinner.
+    func openBalanceAmount() -> Double {
+        let totals = getMemberTotals()
+        let statuses = getRequestStatuses()
+        return totals.reduce(0.0) { partial, entry in
+            statuses[entry.key] == .paid ? partial : partial + entry.value
+        }
     }
 
     func setLineItems(_ items: [LineItem]) {

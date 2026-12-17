@@ -6,9 +6,12 @@ enum Route: Hashable {
     case splitDetail(UUID)
     case spendingTracker
     case gamesHub
+    case whoPays(partyID: UUID?)
+    case partyDetail(UUID)
     case guessTheBill
     case randomPayer
     case latePenalty
+    case quickTip
     case profile
     case settings
     case savedParties
