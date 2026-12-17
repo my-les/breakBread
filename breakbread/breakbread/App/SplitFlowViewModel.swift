@@ -26,6 +26,8 @@ class SplitFlowViewModel {
     var preferredRequestMethod: RequestMethod = .venmo
     var restaurantMenu: [MenuSection] = []
     var isLoadingMenu = false
+    /// When starting from a saved party, dinners persist against this id.
+    var activePartyID: UUID?
 
     enum SplitStep: Int, CaseIterable {
         case search = 0
@@ -246,7 +248,7 @@ class SplitFlowViewModel {
         subtotal = 0
         tax = 0
         fees = 0
-        tipPreset = .twenty
+        tipPreset = UserPreferences.defaultTipPreset
         customTipPercent = nil
         restaurantMenu = []
         isLoadingMenu = false
@@ -261,5 +263,15 @@ class SplitFlowViewModel {
         payerMemberID = nil
         requestStatuses = [:]
         preferredRequestMethod = .venmo
+        activePartyID = nil
+    }
+
+    func loadParty(_ party: SavedParty) {
+        members = party.getMembers()
+        partyCount = max(2, members.count)
+        activePartyID = party.id
+        if payerMemberID == nil {
+            payerMemberID = members.first(where: \.isCurrentUser)?.id ?? members.first?.id
+        }
     }
 }

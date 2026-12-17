@@ -49,6 +49,10 @@ struct ProfileView: View {
                 router.push(.savedParties)
             }
             Divider().padding(.leading, 56)
+            menuRow(icon: "percent", title: "quick tip") {
+                router.push(.quickTip)
+            }
+            Divider().padding(.leading, 56)
             menuRow(icon: "heart.fill", title: "favorites") {
                 router.push(.favorites)
             }

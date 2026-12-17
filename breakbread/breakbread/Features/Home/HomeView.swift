@@ -4,8 +4,10 @@ import SwiftData
 struct HomeView: View {
     @Environment(Router.self) private var router
     @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
     @State private var splitVM = SplitFlowViewModel()
     @State private var showingSplitFlow = false
+
     @Query(sort: \SavedSplit.createdAt, order: .reverse, animation: .default)
     private var savedSplits: [SavedSplit]
     @Query(sort: \SavedParty.lastUsed, order: .reverse)
@@ -13,14 +15,15 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: BBSpacing.xl) {
+            VStack(alignment: .leading, spacing: BBSpacing.xxl) {
                 header
-                savedPartiesSection
-                quickStartSection
-                recentSplitsSection
+                tonightSection
+                partiesSection
+                dinnersSection
             }
             .padding(.horizontal, BBSpacing.lg)
             .padding(.bottom, BBSpacing.xxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(BBColor.background)
         .fullScreenCover(isPresented: $showingSplitFlow) {
@@ -30,6 +33,11 @@ struct HomeView: View {
         .onAppear {
             splitVM.syncCurrentUserName(appState.currentUser.displayName)
             consumePendingIntentIfNeeded()
+            _ = PartyDiningAnalytics.migrateUnlinkedSplits(
+                parties: Array(savedParties),
+                splits: Array(savedSplits)
+            )
+            try? modelContext.save()
         }
         .onReceive(NotificationCenter.default.publisher(for: .breakbreadIntentNavigation)) { note in
             handleIntentDestination(note.object as? BreakbreadIntentNavigation.Destination)
@@ -64,6 +72,324 @@ struct HomeView: View {
                 splitVM.subtotal = total
             }
         }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("breakbread.")
+                .font(BBFont.title)
+                .foregroundStyle(BBColor.primaryText)
+
+            Spacer()
+
+            ShareLink(item: ShareAttribution.homeShareMessage()) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(BBColor.primaryText)
+            }
+            .simultaneousGesture(TapGesture().onEnded {
+                Analytics.shared.track(.shareTapped(channel: ShareAttribution.Channel.appStoreHome.rawValue))
+            })
+        }
+        .padding(.top, BBSpacing.md)
+    }
+
+    // MARK: - Tonight
+
+    private var tonightParty: SavedParty? {
+        PartyDiningAnalytics.tonightParty(from: Array(savedParties), splits: Array(savedSplits))
+    }
+
+    private var tonightSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.lg) {
+            Text("tonight")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            if let party = tonightParty {
+                tonightBlock(party: party)
+            } else {
+                tonightEmpty
+            }
+        }
+    }
+
+    private func tonightBlock(party: SavedParty) -> some View {
+        let stats = PartyDiningAnalytics.stats(for: party, among: Array(savedSplits))
+        let place = stats.lastDinner?.restaurantName ?? stats.favoriteSpot ?? party.name
+        let meta: String = {
+            if let last = stats.lastDinner {
+                var parts = [
+                    "last here \(last.createdAt.formatted(.dateTime.month(.abbreviated).day()).lowercased())",
+                    CurrencyFormatter.formatShort(last.total)
+                ]
+                if last.unpaidCount > 0 {
+                    parts.append("\(last.unpaidCount) unpaid")
+                }
+                return parts.joined(separator: " · ")
+            }
+            return "\(stats.dinnersLabel) with this crew"
+        }()
+
+        return VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Button {
+                router.push(.partyDetail(party.id))
+            } label: {
+                VStack(alignment: .leading, spacing: BBSpacing.xs) {
+                    Text("\(place.lowercased()) · \(party.name.lowercased())")
+                        .font(BBFont.sectionHeader)
+                        .foregroundStyle(BBColor.primaryText)
+                        .multilineTextAlignment(.leading)
+                    Text(meta.lowercased())
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+
+            Rectangle()
+                .fill(BBColor.border)
+                .frame(height: 1)
+                .padding(.vertical, BBSpacing.xs)
+
+            VStack(alignment: .leading, spacing: BBSpacing.md) {
+                Button {
+                    startWhoPays(party: party)
+                } label: {
+                    Text("play who pays")
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    startScan(with: party)
+                } label: {
+                    Text("scan + split")
+                        .font(BBFont.body)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var tonightEmpty: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("no crew yet")
+                .font(BBFont.sectionHeader)
+                .foregroundStyle(BBColor.primaryText)
+            Text("save a party, then start tonight with who pays — the opening ritual before the check.")
+                .font(BBFont.caption)
+                .foregroundStyle(BBColor.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Rectangle()
+                .fill(BBColor.border)
+                .frame(height: 1)
+                .padding(.vertical, BBSpacing.xs)
+
+            VStack(alignment: .leading, spacing: BBSpacing.md) {
+                Button {
+                    router.push(.savedParties)
+                } label: {
+                    Text("create a party")
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    startBlankSplit()
+                } label: {
+                    Text("scan + split anyway")
+                        .font(BBFont.body)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Parties
+
+    private var partiesSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("your parties")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            VStack(spacing: 0) {
+                ForEach(savedParties) { party in
+                    partyRow(party)
+                    hairline
+                }
+                newPartyRow
+            }
+        }
+    }
+
+    private func partyRow(_ party: SavedParty) -> some View {
+        let stats = PartyDiningAnalytics.stats(for: party, among: Array(savedSplits))
+        return Button {
+            router.push(.partyDetail(party.id))
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(party.name.lowercased())
+                    .font(BBFont.bodyBold)
+                    .foregroundStyle(BBColor.primaryText)
+                Spacer()
+                Text("\(stats.dinnersLabel) · \(stats.openTabLabel)".lowercased())
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+            .padding(.vertical, BBSpacing.md)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var newPartyRow: some View {
+        Button {
+            router.push(.savedParties)
+        } label: {
+            HStack {
+                Text("+ new party")
+                    .font(BBFont.body)
+                    .foregroundStyle(BBColor.secondaryText)
+                Spacer()
+            }
+            .padding(.vertical, BBSpacing.md)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Dinners
+
+    private var dinnersSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            Text("dinners")
+                .font(BBFont.captionBold)
+                .foregroundStyle(BBColor.secondaryText)
+                .tracking(1)
+
+            if recentSplits.isEmpty {
+                Text("no dinners yet")
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .padding(.vertical, BBSpacing.sm)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(recentSplits) { split in
+                        dinnerRow(split)
+                        hairline
+                    }
+                }
+
+                Button {
+                    router.push(.splitHistory)
+                } label: {
+                    Text("see all")
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, BBSpacing.sm)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func dinnerRow(_ split: SavedSplit) -> some View {
+        let place = dinnerLabel(for: split)
+        return Button {
+            router.push(.splitDetail(split.id))
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(split.createdAt.formatted(.dateTime.month(.abbreviated).day()).lowercased())
+                    .font(BBFont.caption)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .frame(width: 64, alignment: .leading)
+
+                Text(place.lowercased())
+                    .font(BBFont.body)
+                    .foregroundStyle(BBColor.primaryText)
+                    .lineLimit(1)
+
+                Spacer()
+
+                Text(CurrencyFormatter.formatShort(split.total))
+                    .font(BBFont.bodyBold)
+                    .foregroundStyle(BBColor.primaryText)
+            }
+            .padding(.vertical, BBSpacing.md)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func dinnerLabel(for split: SavedSplit) -> String {
+        if let name = split.restaurantName, !name.isEmpty { return name }
+        if let partyID = split.partyID,
+           let party = savedParties.first(where: { $0.id == partyID }) {
+            return party.name
+        }
+        return "split"
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(BBColor.border)
+            .frame(height: 1)
+    }
+
+    private var recentSplits: [SavedSplit] { Array(savedSplits.prefix(6)) }
+
+    // MARK: - Actions
+
+    private func startWhoPays(party: SavedParty) {
+        Analytics.shared.track(.gamePlayed(name: "who_pays_tonight"))
+        router.push(.whoPays(partyID: party.id))
+    }
+
+    private func startScan(with party: SavedParty) {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        splitVM.loadParty(party)
+        splitVM.currentStep = .scan
+        showingSplitFlow = true
+    }
+
+    private func startBlankSplit() {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        showingSplitFlow = true
+    }
+
+    private func startEvenSplit(peopleCount: Int) {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        splitVM.prepareQuickTipMembers(count: peopleCount)
+        splitVM.currentStep = .splitEven
+        splitVM.isQuickTipFlow = true
+        showingSplitFlow = true
+    }
+
+    private func startPartyWithNames(_ names: [String]) {
+        splitVM.reset()
+        splitVM.syncCurrentUserName(appState.currentUser.displayName)
+        var members = [PartyMember(name: splitVM.resolvedCurrentUserName, isCurrentUser: true)]
+        for name in names where name.caseInsensitiveCompare(members[0].name) != .orderedSame {
+            members.append(PartyMember(name: name))
+        }
+        splitVM.members = members
+        splitVM.partyCount = members.count
+        splitVM.payerMemberID = members.first?.id
+        splitVM.currentStep = .party
+        showingSplitFlow = true
     }
 
     private func consumePendingIntentIfNeeded() {
@@ -115,297 +441,40 @@ struct HomeView: View {
             }
         }
     }
-
-    private func startEvenSplit(peopleCount: Int) {
-        splitVM.reset()
-        splitVM.syncCurrentUserName(appState.currentUser.displayName)
-        splitVM.prepareQuickTipMembers(count: peopleCount)
-        splitVM.currentStep = .splitEven
-        splitVM.isQuickTipFlow = true
-        showingSplitFlow = true
-    }
-
-    private func startPartyWithNames(_ names: [String]) {
-        splitVM.reset()
-        splitVM.syncCurrentUserName(appState.currentUser.displayName)
-        var members = [PartyMember(name: splitVM.resolvedCurrentUserName, isCurrentUser: true)]
-        for name in names where name.caseInsensitiveCompare(members[0].name) != .orderedSame {
-            members.append(PartyMember(name: name))
-        }
-        splitVM.members = members
-        splitVM.partyCount = members.count
-        splitVM.payerMemberID = members.first?.id
-        splitVM.currentStep = .party
-        showingSplitFlow = true
-    }
-
-    // MARK: - Header
-
-    private var header: some View {
-        HStack {
-            Text("breakbread.")
-                .font(BBFont.title)
-                .foregroundStyle(BBColor.primaryText)
-
-            Spacer()
-
-            ShareLink(item: ShareAttribution.homeShareMessage()) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(BBColor.primaryText)
-            }
-            .simultaneousGesture(TapGesture().onEnded {
-                Analytics.shared.track(.shareTapped(channel: ShareAttribution.Channel.appStoreHome.rawValue))
-            })
-        }
-        .padding(.top, BBSpacing.md)
-    }
-
-    // MARK: - Quick Start
-
-    private var quickStartSection: some View {
-        VStack(spacing: BBSpacing.md) {
-            BBButton(title: "split a bill") {
-                HapticManager.tap()
-                splitVM.reset()
-                splitVM.syncCurrentUserName(appState.currentUser.displayName)
-                showingSplitFlow = true
-            }
-
-            HStack(spacing: BBSpacing.sm) {
-                quickAction(icon: "divide", label: "even split") {
-                    splitVM.reset()
-                    splitVM.syncCurrentUserName(appState.currentUser.displayName)
-                    splitVM.currentStep = .splitEven
-                    splitVM.isQuickTipFlow = true
-                    showingSplitFlow = true
-                }
-
-                quickAction(icon: "percent", label: "quick tip") {
-                    splitVM.reset()
-                    splitVM.syncCurrentUserName(appState.currentUser.displayName)
-                    splitVM.currentStep = .quickTip
-                    showingSplitFlow = true
-                }
-
-                quickAction(icon: "gamecontroller.fill", label: "games") {
-                    router.push(.gamesHub)
-                }
-            }
-        }
-    }
-
-    private func quickAction(icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: BBSpacing.sm) {
-                Image(systemName: icon)
-                    .font(.system(size: 20))
-                Text(label)
-                    .font(BBFont.caption)
-                    .tracking(0.5)
-            }
-            .foregroundStyle(BBColor.primaryText)
-            .frame(maxWidth: .infinity)
-            .frame(height: 80)
-            .background(BBColor.cardSurface)
-            .clipShape(RoundedRectangle(cornerRadius: BBRadius.lg))
-        }
-    }
-
-    // MARK: - Recent Splits
-
-    private var recentSplitsSection: some View {
-        VStack(alignment: .leading, spacing: BBSpacing.md) {
-            HStack {
-                Text("recent")
-                    .font(BBFont.captionBold)
-                    .foregroundStyle(BBColor.secondaryText)
-                    .tracking(1)
-                Spacer()
-                if !savedSplits.isEmpty {
-                    Button("see all") {
-                        router.push(.splitHistory)
-                    }
-                    .font(BBFont.caption)
-                    .foregroundStyle(BBColor.secondaryText)
-                }
-            }
-
-            if !pendingSplits.isEmpty {
-                Button {
-                    Task { await remindAllUnpaidOnHome() }
-                } label: {
-                    HStack {
-                        Image(systemName: "bell")
-                            .font(.system(size: 14))
-                        Text("remind all unpaid (\(pendingSplits.count))")
-                            .font(BBFont.captionBold)
-                        Spacer()
-                    }
-                    .foregroundStyle(BBColor.primaryText)
-                    .padding(BBSpacing.md)
-                    .background(BBColor.cardSurface)
-                    .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: BBRadius.md)
-                            .strokeBorder(BBColor.border, lineWidth: 1)
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-
-            if recentSplits.isEmpty {
-                BBCard {
-                    VStack(spacing: BBSpacing.sm) {
-                        Image(systemName: "receipt")
-                            .font(.system(size: 28))
-                            .foregroundStyle(BBColor.secondaryText)
-                        Text("no splits yet")
-                            .font(BBFont.body)
-                            .foregroundStyle(BBColor.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, BBSpacing.lg)
-                }
-            } else {
-                ForEach(recentSplits) { split in
-                    recentSplitRow(split)
-                }
-            }
-        }
-    }
-
-    private var pendingSplits: [SavedSplit] {
-        savedSplits.filter { $0.hasPendingSettlements() }
-    }
-
-    @MainActor
-    private func remindAllUnpaidOnHome() async {
-        var total = 0
-        for split in pendingSplits {
-            total += await ReminderService.shared.remindAllUnpaid(on: split)
-        }
-        Analytics.shared.track(.remindAll(count: total))
-        if total > 0 { HapticManager.success() }
-    }
-
-    private func recentSplitRow(_ split: SavedSplit) -> some View {
-        Button {
-            router.push(.splitDetail(split.id))
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(split.restaurantName ?? "Split")
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    HStack(spacing: BBSpacing.xs) {
-                        Text(split.createdAt.formatted(.dateTime.month(.abbreviated).day()))
-                            .font(BBFont.caption)
-                            .foregroundStyle(BBColor.secondaryText)
-                        if split.hasPendingSettlements() {
-                            Text("· pending")
-                                .font(BBFont.caption)
-                                .foregroundStyle(BBColor.accent)
-                        }
-                    }
-                }
-                Spacer()
-                Text(CurrencyFormatter.formatShort(split.total))
-                    .font(BBFont.bodyBold)
-                    .foregroundStyle(BBColor.primaryText)
-            }
-            .padding(BBSpacing.md)
-            .background(BBColor.cardSurface)
-            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var recentSplits: [SavedSplit] { Array(savedSplits.prefix(3)) }
-
-    // MARK: - Saved Parties
-
-    private var savedPartiesSection: some View {
-        VStack(alignment: .leading, spacing: BBSpacing.md) {
-            HStack {
-                Text("your parties")
-                    .font(BBFont.captionBold)
-                    .foregroundStyle(BBColor.secondaryText)
-                    .tracking(1)
-                Spacer()
-                Button("see all") {
-                    router.push(.savedParties)
-                }
-                .font(BBFont.caption)
-                .foregroundStyle(BBColor.secondaryText)
-            }
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: BBSpacing.sm) {
-                    addPartyCard
-
-                    ForEach(savedParties.prefix(5)) { party in
-                        partyChip(party)
-                    }
-                }
-            }
-        }
-    }
-
-    private var addPartyCard: some View {
-        Button {
-            router.push(.savedParties)
-        } label: {
-            VStack(spacing: BBSpacing.sm) {
-                ZStack {
-                    Circle()
-                        .strokeBorder(BBColor.border, style: StrokeStyle(lineWidth: 1.5, dash: [5]))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(BBColor.secondaryText)
-                }
-                Text("new party")
-                    .font(BBFont.caption)
-                    .foregroundStyle(BBColor.secondaryText)
-            }
-        }
-    }
-
-    private func partyChip(_ party: SavedParty) -> some View {
-        let members = party.getMembers()
-
-        return Button {
-            splitVM.reset()
-            splitVM.syncCurrentUserName(appState.currentUser.displayName)
-            splitVM.members = members
-            splitVM.partyCount = max(2, members.count)
-            splitVM.currentStep = .scan
-            showingSplitFlow = true
-        } label: {
-            VStack(spacing: BBSpacing.xs) {
-                HStack(spacing: -6) {
-                    ForEach(members.prefix(3)) { member in
-                        BBAvatar(name: member.name, size: 28)
-                            .overlay(Circle().strokeBorder(BBColor.cardSurface, lineWidth: 2))
-                    }
-                }
-                Text(party.name)
-                    .font(BBFont.small)
-                    .foregroundStyle(BBColor.primaryText)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, BBSpacing.sm)
-            .padding(.vertical, BBSpacing.sm)
-            .background(BBColor.cardSurface)
-            .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
-        }
-    }
 }
 
-#Preview {
+#Preview("with parties") {
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try! ModelContainer(for: SavedSplit.self, SavedParty.self, configurations: config)
+    let party = SavedParty(name: "friday crew")
+    party.setMembers([
+        PartyMember(name: "Myles", isCurrentUser: true),
+        PartyMember(name: "Alex"),
+        PartyMember(name: "Sam"),
+    ])
+    party.lastUsed = .now
+    let split = SavedSplit(
+        restaurantName: "Carbone",
+        total: 162.60,
+        tipPercent: 20,
+        memberCount: 3,
+        userShare: 54.20,
+        createdAt: Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now,
+        partyID: party.id
+    )
+    split.setMembers(party.getMembers())
+    split.setMemberTotals([party.getMembers()[1].id: 54.20, party.getMembers()[2].id: 54.20])
+    container.mainContext.insert(party)
+    container.mainContext.insert(split)
+    return HomeView()
+        .environment(Router())
+        .environment(AppState())
+        .modelContainer(container)
+}
+
+#Preview("empty") {
     HomeView()
         .environment(Router())
         .environment(AppState())
-        .modelContainer(for: SavedSplit.self, inMemory: true)
+        .modelContainer(for: [SavedSplit.self, SavedParty.self], inMemory: true)
 }

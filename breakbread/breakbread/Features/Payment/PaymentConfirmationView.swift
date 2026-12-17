@@ -91,6 +91,8 @@ struct PaymentConfirmationView: View {
             memberTotals[member.id] = vm.totalForMember(member)
         }
 
+        let linkedPartyID = resolvePartyID()
+
         let split = SavedSplit(
             restaurantName: vm.restaurant?.name,
             restaurantPlaceId: vm.restaurant?.id,
@@ -103,7 +105,8 @@ struct PaymentConfirmationView: View {
             subtotal: vm.subtotal,
             tax: vm.tax,
             fees: vm.fees,
-            preferredRequestMethod: vm.preferredRequestMethod.rawValue
+            preferredRequestMethod: vm.preferredRequestMethod.rawValue,
+            partyID: linkedPartyID
         )
 
         split.setLineItems(vm.lineItems)
@@ -112,10 +115,27 @@ struct PaymentConfirmationView: View {
         split.setMemberTotals(memberTotals)
         modelContext.insert(split)
 
-        autoSaveParty()
+        touchParty(id: linkedPartyID)
         saveCrowdsourcedMenuItems()
         hasPersistedSplit = true
         Analytics.shared.track(.splitCompleted(memberCount: vm.members.count, total: vm.total))
+    }
+
+    /// Prefer the party the flow was started from; otherwise auto-create/reuse by name.
+    private func resolvePartyID() -> UUID? {
+        if let active = vm.activePartyID {
+            return active
+        }
+        return autoSaveParty()?.id
+    }
+
+    private func touchParty(id: UUID?) {
+        guard let id else { return }
+        let descriptor = FetchDescriptor<SavedParty>()
+        guard let parties = try? modelContext.fetch(descriptor),
+              let party = parties.first(where: { $0.id == id }) else { return }
+        party.lastUsed = .now
+        party.setMembers(vm.members)
     }
 
     private func saveCrowdsourcedMenuItems() {
@@ -150,17 +170,30 @@ struct PaymentConfirmationView: View {
         }
     }
 
-    private func autoSaveParty() {
+    @discardableResult
+    private func autoSaveParty() -> SavedParty? {
         let realMembers = vm.members.filter {
             !$0.name.hasPrefix("Person ") && !$0.isCurrentUser
         }
-        guard realMembers.count >= 1 else { return }
+        guard realMembers.count >= 1 else { return nil }
 
         let partyName = vm.restaurant?.name ?? "Party"
+        let descriptor = FetchDescriptor<SavedParty>()
+        if let existing = (try? modelContext.fetch(descriptor))?.first(where: {
+            $0.name.caseInsensitiveCompare(partyName) == .orderedSame
+        }) {
+            existing.setMembers(vm.members)
+            existing.lastUsed = .now
+            vm.activePartyID = existing.id
+            return existing
+        }
+
         let party = SavedParty(name: partyName)
         party.setMembers(vm.members)
         party.lastUsed = .now
         modelContext.insert(party)
+        vm.activePartyID = party.id
+        return party
     }
 }
 

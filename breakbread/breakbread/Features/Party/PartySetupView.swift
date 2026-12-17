@@ -100,7 +100,7 @@ struct PartySetupView: View {
         let members = party.getMembers()
 
         return Button {
-            loadParty(members)
+            vm.loadParty(party)
             HapticManager.tap()
         } label: {
             VStack(spacing: BBSpacing.sm) {
@@ -138,11 +138,6 @@ struct PartySetupView: View {
             .background(BBColor.cardSurface)
             .clipShape(RoundedRectangle(cornerRadius: BBRadius.md))
         }
-    }
-
-    private func loadParty(_ members: [PartyMember]) {
-        vm.members = members
-        vm.partyCount = max(2, members.count)
     }
 
     // MARK: - Party Stepper

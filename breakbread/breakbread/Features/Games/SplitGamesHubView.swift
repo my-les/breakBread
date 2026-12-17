@@ -26,7 +26,7 @@ struct SplitGamesHubView: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: BBSpacing.lg) {
-                flowHeader(title: "party games", step: "your group & receipt") {
+                flowHeader(title: "who pays", step: "your group & receipt") {
                     nav.back()
                 }
 
