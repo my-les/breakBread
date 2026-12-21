@@ -3,6 +3,7 @@ import AppIntents
 /// App Shortcuts for Spotlight, Action button, and the Shortcuts app.
 /// Tool-marked intents (`.tool`) power Siri AI; these shortcuts keep the same actions
 /// discoverable when Siri AI prefers tools over classic App Shortcuts phrases.
+@available(iOS 27.3, *)
 struct BreakbreadShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

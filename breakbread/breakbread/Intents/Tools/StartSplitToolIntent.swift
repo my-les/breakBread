@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 
 /// Starts a new breakbread split, optionally jumping straight to receipt capture.
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct StartSplitFromReceiptIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Split from Receipt"
@@ -35,16 +36,18 @@ struct StartSplitFromReceiptIntent: AppIntent {
             itemCount: 0,
             isActionTemplate: true
         )
+        let dialog = shouldOpenCamera
+            ? "Opening breakbread to scan your receipt."
+            : "Opening breakbread to start a new split."
         return .result(
             value: entity,
-            dialog: IntentDialog(shouldOpenCamera
-                ? "Opening breakbread to scan your receipt."
-                : "Opening breakbread to start a new split.")
+            dialog: IntentDialog(stringLiteral: dialog)
         )
     }
 }
 
 /// Quick even-split shortcut / tool (covers the home “even split” action).
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct StartEvenSplitIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Even Split"
@@ -62,7 +65,9 @@ struct StartEvenSplitIntent: AppIntent {
     var peopleCount: Int
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Even-split among \(\.$peopleCount) people")
+        Summary("Even-split among \(\.$peopleCount) people") {
+            \.$peopleCount
+        }
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -75,7 +80,9 @@ struct StartEvenSplitIntent: AppIntent {
                 userInfo: ["peopleCount": count]
             )
         }
-        return .result(dialog: IntentDialog("Opening breakbread for an even split between \(count) people."))
+        return .result(
+            dialog: IntentDialog(stringLiteral: "Opening breakbread for an even split between \(count) people.")
+        )
     }
 }
 

@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 enum PaymentAppChoice: String, AppEnum {
     case venmo
     case cashApp
@@ -29,6 +30,7 @@ enum PaymentAppChoice: String, AppEnum {
     }
 }
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct RequestPaymentIntent: AppIntent {
     static let title: LocalizedStringResource = "Request Payment"
@@ -75,12 +77,12 @@ struct RequestPaymentIntent: AppIntent {
         if let split {
             return .result(
                 value: split,
-                dialog: IntentDialog("Opening \(split.restaurantName) to request payment via \(appName).")
+                dialog: IntentDialog(stringLiteral: "Opening \(split.restaurantName) to request payment via \(appName).")
             )
         }
         return .result(
             value: nil,
-            dialog: IntentDialog("Opening breakbread to request payment via \(appName).")
+            dialog: IntentDialog(stringLiteral: "Opening breakbread to request payment via \(appName).")
         )
     }
 }

@@ -24,6 +24,7 @@
 				"Docs/mockups/party-carbone@3x.png",
 				"Docs/mockups/split-even-choice@3x.png",
 				"Docs/mockups/who-pays@3x.png",
+				InfoAdditions.plist,
 				breakbread.financekit.entitlements.example,
 			);
 			target = 24A0B5382F838C5400B9BD1C /* breakbread */;

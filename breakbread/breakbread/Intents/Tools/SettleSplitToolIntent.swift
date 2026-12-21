@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct MarkPersonPaidIntent: AppIntent {
     static let title: LocalizedStringResource = "Mark Person Paid"
@@ -22,7 +23,10 @@ struct MarkPersonPaidIntent: AppIntent {
     var personName: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Mark \(\.$personName) paid on \(\.$split)")
+        Summary("Mark \(\.$personName) paid on \(\.$split)") {
+            \.$personName
+            \.$split
+        }
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<SplitEntity> & ProvidesDialog {
@@ -40,11 +44,12 @@ struct MarkPersonPaidIntent: AppIntent {
         let refreshed = await store.splits(matching: [split.id]).first ?? split
         return .result(
             value: refreshed,
-            dialog: IntentDialog("Marked \(trimmed) as paid on \(refreshed.restaurantName).")
+            dialog: IntentDialog(stringLiteral: "Marked \(trimmed) as paid on \(refreshed.restaurantName).")
         )
     }
 }
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct CheckPendingSettlementsIntent: AppIntent {
     static let title: LocalizedStringResource = "Check Pending Settlements"
@@ -63,17 +68,18 @@ struct CheckPendingSettlementsIntent: AppIntent {
         if pending.isEmpty {
             return .result(
                 value: [],
-                dialog: IntentDialog("You’re all settled — no pending breakbread payments.")
+                dialog: IntentDialog(stringLiteral: "You’re all settled — no pending breakbread payments.")
             )
         }
         let names = pending.map(\.restaurantName).joined(separator: ", ")
         return .result(
             value: pending,
-            dialog: IntentDialog("You have \(pending.count) unpaid split\(pending.count == 1 ? "" : "s"): \(names).")
+            dialog: IntentDialog(stringLiteral: "You have \(pending.count) unpaid split\(pending.count == 1 ? "" : "s"): \(names).")
         )
     }
 }
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct MatchAppleCashPaymentsIntent: AppIntent {
     static let title: LocalizedStringResource = "Match Apple Cash Payments"
@@ -90,25 +96,27 @@ struct MatchAppleCashPaymentsIntent: AppIntent {
     var split: SplitEntity?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Match Apple Cash payments for \(\.$split)")
+        Summary("Match Apple Cash payments for \(\.$split)") {
+            \.$split
+        }
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let matched = await FinanceKitSettlementService.shared.matchIncomingPayments(for: split?.id)
         switch matched {
         case .unavailable:
-            return .result(dialog: IntentDialog(
+            return .result(dialog: IntentDialog(stringLiteral:
                 "Apple Cash matching isn’t available on this device. You can still mark people paid manually in breakbread."
             ))
         case .denied:
-            return .result(dialog: IntentDialog(
+            return .result(dialog: IntentDialog(stringLiteral:
                 "Breakbread needs FinanceKit permission to read Apple Cash transactions. Enable it in Settings, or mark payments manually."
             ))
         case .matched(let count):
             if count == 0 {
-                return .result(dialog: IntentDialog("No recent Apple Cash deposits matched your unpaid splits."))
+                return .result(dialog: IntentDialog(stringLiteral: "No recent Apple Cash deposits matched your unpaid splits."))
             }
-            return .result(dialog: IntentDialog("Marked \(count) payment\(count == 1 ? "" : "s") as settled from Apple Cash."))
+            return .result(dialog: IntentDialog(stringLiteral: "Marked \(count) payment\(count == 1 ? "" : "s") as settled from Apple Cash."))
         }
     }
 }

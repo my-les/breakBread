@@ -41,8 +41,10 @@ actor FinanceKitSettlementService {
         guard status == .authorized else { return .denied }
 
         let since = Calendar.current.date(byAdding: .day, value: -45, to: .now) ?? Date.distantPast
+        // `#Predicate` cannot compare FinanceKit enum cases reliably on Xcode 27.3 —
+        // filter date in the predicate, then credits in Swift.
         let predicate = #Predicate<Transaction> {
-            $0.transactionDate > since && $0.creditDebitIndicator == CreditDebitIndicator.credit
+            $0.transactionDate > since
         }
         let query = TransactionQuery(
             sortDescriptors: [SortDescriptor(\.transactionDate, order: .reverse)],
@@ -53,7 +55,8 @@ actor FinanceKitSettlementService {
 
         let credits: [Transaction]
         do {
-            credits = try await store.transactions(query: query)
+            let recent = try await store.transactions(query: query)
+            credits = recent.filter { $0.creditDebitIndicator == .credit }
         } catch {
             return .unavailable
         }

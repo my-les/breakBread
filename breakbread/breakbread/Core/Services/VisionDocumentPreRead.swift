@@ -26,13 +26,13 @@ enum VisionDocumentPreRead {
         if #available(iOS 18.0, *) {
             do {
                 let request = DetectDocumentSegmentationRequest()
-                let observations = try await request.perform(on: cgImage)
-                didSegment = !observations.isEmpty
-                notes.append(
-                    didSegment
-                        ? "DetectDocumentSegmentationRequest: found \(observations.count) region(s)"
-                        : "DetectDocumentSegmentationRequest: no document region"
-                )
+                // `perform(on:)` returns `DetectedDocumentObservation?`, not an array.
+                if let _ = try await request.perform(on: cgImage) {
+                    didSegment = true
+                    notes.append("DetectDocumentSegmentationRequest: found document region")
+                } else {
+                    notes.append("DetectDocumentSegmentationRequest: no document region")
+                }
             } catch {
                 notes.append("DetectDocumentSegmentationRequest skipped: \(error.localizedDescription)")
             }
