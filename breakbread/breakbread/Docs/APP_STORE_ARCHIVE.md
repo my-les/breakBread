@@ -11,7 +11,7 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
 ## App icon
 
-- Source: Myles’s `icon-receipt-3d.png` (receipt 3D)
+- Source: Myles’s `icon-full-receipt-minimal.png` (full-bleed receipt: `breakbread.`, dashed divider, `table 04`, `total $162.60`)
 - Installed: `Assets.xcassets/AppIcon.appiconset/` (all iOS / Mac / watchOS slots)
 - Marketing / App Store slot: `icon-ios-1024x1024.png` — **1024×1024, RGB, no alpha** (PNG color type 2, no `tRNS`)
 
