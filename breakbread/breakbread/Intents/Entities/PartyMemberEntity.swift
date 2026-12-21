@@ -19,12 +19,12 @@ struct PartyMemberEntity: AppEntity {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: subtitle,
+            subtitle: subtitleText.map { LocalizedStringResource(stringLiteral: $0) },
             image: .init(systemName: isCurrentUser ? "person.crop.circle.fill" : "person.crop.circle")
         )
     }
 
-    private var subtitle: String? {
+    private var subtitleText: String? {
         if let venmoUsername, !venmoUsername.isEmpty {
             return "@\(venmoUsername)"
         }
