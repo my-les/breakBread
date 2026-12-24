@@ -221,7 +221,7 @@ struct HomeView: View {
                 Spacer()
                 Button("see all") {
                     HapticManager.tap()
-                    router.openGames()
+                    router.push(.gamesHub)
                 }
                 .font(BBFont.caption)
                 .foregroundStyle(BBColor.secondaryText)
@@ -259,7 +259,7 @@ struct HomeView: View {
         Button {
             HapticManager.tap()
             Analytics.shared.track(.gamePlayed(name: title))
-            router.openGames(route: route)
+            router.push(route)
         } label: {
             HStack(spacing: BBSpacing.md) {
                 Image(systemName: icon)
