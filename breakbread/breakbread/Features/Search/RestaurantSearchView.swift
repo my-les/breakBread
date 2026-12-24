@@ -25,7 +25,6 @@ struct RestaurantSearchView: View {
             .padding(.bottom, BBSpacing.md)
 
             if searchText.isEmpty {
-                alternatePaths
                 skipOption
             }
 
@@ -143,57 +142,6 @@ struct RestaurantSearchView: View {
         }
         .padding(.horizontal, BBSpacing.lg)
         .padding(.vertical, BBSpacing.md)
-    }
-
-    /// Even split / quick tip live here (moved off home).
-    private var alternatePaths: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                vm.isQuickTipFlow = true
-                vm.prepareQuickTipMembers(count: max(vm.partyCount, 2))
-                nav.advance(.splitEven)
-            } label: {
-                HStack {
-                    Text("even split")
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    Spacer()
-                    Text("÷")
-                        .font(BBFont.body)
-                        .foregroundStyle(BBColor.secondaryText)
-                }
-                .padding(.vertical, BBSpacing.md)
-            }
-            .buttonStyle(.plain)
-
-            Rectangle()
-                .fill(BBColor.border)
-                .frame(height: 1)
-
-            Button {
-                vm.isQuickTipFlow = true
-                vm.prepareQuickTipMembers(count: max(vm.partyCount, 2))
-                nav.advance(.quickTip)
-            } label: {
-                HStack {
-                    Text("quick tip")
-                        .font(BBFont.bodyBold)
-                        .foregroundStyle(BBColor.primaryText)
-                    Spacer()
-                    Text("%")
-                        .font(BBFont.body)
-                        .foregroundStyle(BBColor.secondaryText)
-                }
-                .padding(.vertical, BBSpacing.md)
-            }
-            .buttonStyle(.plain)
-
-            Rectangle()
-                .fill(BBColor.border)
-                .frame(height: 1)
-        }
-        .padding(.horizontal, BBSpacing.lg)
-        .padding(.bottom, BBSpacing.sm)
     }
 
     private var skipOption: some View {

@@ -374,7 +374,7 @@ struct PaymentView: View {
                     Analytics.shared.track(.gamePlayed(name: "split_games_hub"))
                     nav.advance(.games)
                 } label: {
-                    Text("play who pays")
+                    Text("play a round while you wait")
                         .font(BBFont.caption)
                         .foregroundStyle(BBColor.secondaryText)
                         .underline()

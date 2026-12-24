@@ -39,19 +39,13 @@ struct MainTabView: View {
         case .spendingTracker:
             SpendingTrackerView()
         case .gamesHub:
-            WhoPaysView(partyID: nil)
-        case .whoPays(let partyID):
-            WhoPaysView(partyID: partyID)
-        case .partyDetail(let partyID):
-            PartyDetailView(partyID: partyID)
+            GamesHubView()
         case .guessTheBill:
             GuessTheBillView()
         case .randomPayer:
             RandomPayerView()
         case .latePenalty:
             LatePenaltyView()
-        case .quickTip:
-            ProfileQuickTipLauncher()
         case .profile:
             ProfileView()
         case .settings:
@@ -63,34 +57,6 @@ struct MainTabView: View {
         case .wishlist:
             WishlistView()
         }
-    }
-}
-
-/// Launches the standalone quick tip flow from profile (no live split).
-private struct ProfileQuickTipLauncher: View {
-    @Environment(AppState.self) private var appState
-    @Environment(Router.self) private var router
-    @State private var splitVM = SplitFlowViewModel()
-    @State private var showing = false
-
-    var body: some View {
-        Color.clear
-            .background(BBColor.background)
-            .onAppear {
-                guard !showing else { return }
-                splitVM.reset()
-                splitVM.syncCurrentUserName(appState.currentUser.displayName)
-                splitVM.prepareQuickTipMembers(count: 2)
-                splitVM.currentStep = .quickTip
-                splitVM.isQuickTipFlow = true
-                showing = true
-            }
-            .fullScreenCover(isPresented: $showing, onDismiss: {
-                router.pop()
-            }) {
-                SplitFlowView()
-                    .environment(splitVM)
-            }
     }
 }
 
