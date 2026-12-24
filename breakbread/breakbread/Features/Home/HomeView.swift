@@ -174,11 +174,6 @@ struct HomeView: View {
             }
 
             HStack(spacing: BBSpacing.sm) {
-                quickAction(icon: "gamecontroller.fill", label: "play a game") {
-                    HapticManager.tap()
-                    router.openGames()
-                }
-
                 quickAction(icon: "divide", label: "even split") {
                     splitVM.reset()
                     splitVM.syncCurrentUserName(appState.currentUser.displayName)
