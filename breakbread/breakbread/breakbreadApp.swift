@@ -78,7 +78,6 @@ struct breakbreadApp: App {
 
 struct SplashScreen: View {
     @State private var iconScale: CGFloat = 0.92
-    private let iconSize: CGFloat = 160
 
     var body: some View {
         ZStack {
@@ -86,12 +85,10 @@ struct SplashScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: BBSpacing.lg) {
-                // Creased-receipt AppIcon (dedicated `launch` imageset — AppIcon isn't loadable via UIImage)
                 Image("launch")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: iconSize, height: iconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.2237, style: .continuous))
+                    .frame(width: 160)
                     .scaleEffect(iconScale)
 
                 Text("breakbread.")

@@ -13,10 +13,10 @@ Apple rejected uploading `1.2` because a previously approved build already shipp
 
 ## App icon + splash
 
-- Source: Myles’s final table artwork `icon-breakbread-table-1024.png` (overhead B&W hands + bread)
+- App icon source: Myles’s final table artwork `icon-breakbread-table-1024.png` (overhead B&W hands + bread)
 - Installed: `Assets.xcassets/AppIcon.appiconset/` (all 46 iOS / Mac / watchOS slots, Lanczos resize, opaque RGB)
 - Marketing / App Store slot: `icon-ios-1024x1024.png` — **1024×1024, RGB, no alpha** (PNG color type 2, no `tRNS`)
-- Splash: same 1024 PNG in `Assets.xcassets/launch.imageset/splash-icon.png` (SwiftUI `SplashScreen` + `UILaunchScreen` `UIImageName`)
+- Splash: original `launch.imageset` (`Artboard 3-100 Medium.jpeg`) + SwiftUI `SplashScreen` / empty `UILaunchScreen` (not the table artwork)
 
 ## What this branch already has
 
