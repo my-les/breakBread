@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Branded, static snippet content for Siri card archives.
+/// Branded, static snippet content for assistant card archives.
 /// Keep content synchronous — no async image loads or state animations.
 struct SplitSnippetCard: View {
     let restaurantName: String

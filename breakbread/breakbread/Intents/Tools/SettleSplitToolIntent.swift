@@ -54,7 +54,7 @@ struct MarkPersonPaidIntent: AppIntent {
 struct CheckPendingSettlementsIntent: AppIntent {
     static let title: LocalizedStringResource = "Check Pending Settlements"
     static let description = IntentDescription(
-        "Lists breakbread splits where friends still owe money. Useful before requesting payment or matching Apple Cash deposits.",
+        "Lists breakbread splits where friends still owe money. Useful before requesting payment or matching payment deposits.",
         categoryName: "Payments"
     )
 
@@ -81,10 +81,10 @@ struct CheckPendingSettlementsIntent: AppIntent {
 
 @available(iOS 27.3, *)
 @AppIntent(.tool)
-struct MatchAppleCashPaymentsIntent: AppIntent {
-    static let title: LocalizedStringResource = "Match Apple Cash Payments"
+struct MatchCashPaymentsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Match Cash Payments"
     static let description = IntentDescription(
-        "With permission, reads recent Apple Cash / Apple Card activity via FinanceKit and marks matching breakbread debts as paid. Falls back gracefully when FinanceKit is unavailable.",
+        "With permission, reads recent card or cash activity via FinanceKit and marks matching breakbread debts as paid. Falls back gracefully when FinanceKit is unavailable.",
         categoryName: "Payments"
     )
     static let openAppWhenRun = true
@@ -96,7 +96,7 @@ struct MatchAppleCashPaymentsIntent: AppIntent {
     var split: SplitEntity?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Match Apple Cash payments for \(\.$split)") {
+        Summary("Match cash payments for \(\.$split)") {
             \.$split
         }
     }
@@ -106,17 +106,17 @@ struct MatchAppleCashPaymentsIntent: AppIntent {
         switch matched {
         case .unavailable:
             return .result(dialog: IntentDialog(stringLiteral:
-                "Apple Cash matching isn’t available on this device. You can still mark people paid manually in breakbread."
+                "Automatic payment matching isn’t available on this device. You can still mark people paid manually in breakbread."
             ))
         case .denied:
             return .result(dialog: IntentDialog(stringLiteral:
-                "Breakbread needs FinanceKit permission to read Apple Cash transactions. Enable it in Settings, or mark payments manually."
+                "Breakbread needs FinanceKit permission to read recent card or cash activity. Enable it in Settings, or mark payments manually."
             ))
         case .matched(let count):
             if count == 0 {
-                return .result(dialog: IntentDialog(stringLiteral: "No recent Apple Cash deposits matched your unpaid splits."))
+                return .result(dialog: IntentDialog(stringLiteral: "No recent payment deposits matched your unpaid splits."))
             }
-            return .result(dialog: IntentDialog(stringLiteral: "Marked \(count) payment\(count == 1 ? "" : "s") as settled from Apple Cash."))
+            return .result(dialog: IntentDialog(stringLiteral: "Marked \(count) payment\(count == 1 ? "" : "s") as settled from matching deposits."))
         }
     }
 }

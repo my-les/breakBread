@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Bridges App Intents / Visual Intelligence / Siri tools into the running UI.
+/// Bridges App Intents / Visual Intelligence tools into the running UI.
 @MainActor
 @Observable
 final class BreakbreadIntentNavigation {

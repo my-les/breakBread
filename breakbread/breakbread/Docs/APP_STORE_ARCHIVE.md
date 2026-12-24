@@ -1,4 +1,4 @@
-# App Store archive checklist (2.2 / build 5)
+# App Store archive checklist (2.2 / build 6)
 
 Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
@@ -7,9 +7,11 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 | Setting | Previous | New |
 | --- | --- | --- |
 | `MARKETING_VERSION` | `2.1.2` (approved) | `2.2` |
-| `CURRENT_PROJECT_VERSION` | `4` | `5` |
+| `CURRENT_PROJECT_VERSION` | `5` | `6` |
 
 Apple rejected uploading `1.2` because a previously approved build already shipped `CFBundleShortVersionString = 2.1.2`. Marketing version must stay ≥ that lineage.
+
+Build **5** was rejected with **ITMS-90626 Invalid Siri Support** (App Intent descriptions contained the word “apple”). Intent metadata was rewritten for build **6**.
 
 ## App icon + splash
 
@@ -35,7 +37,7 @@ Apple rejected uploading `1.2` because a previously approved build already shipp
    - Confirm **Sign in with Apple** is present.
    - Do **not** add FinanceKit until Apple grants the managed entitlement (see `Docs/IOS27_AI_SETUP.md`). Adding it early fails validation.
 3. **Product → Archive**, then **Distribute App → App Store Connect**.
-4. App Store Connect: create / use version **2.2**, upload build **5**, refresh screenshots if needed (PR mockups are reference only).
+4. App Store Connect: create / use version **2.2**, upload build **6**, refresh screenshots if needed (PR mockups are reference only).
 5. Export compliance: with `ITSAppUsesNonExemptEncryption = NO`, the “uses encryption” questionnaire should skip / answer no for custom crypto.
 6. TestFlight: smoke tonight / party / who pays / scan + even-split entry before submitting for review.
 

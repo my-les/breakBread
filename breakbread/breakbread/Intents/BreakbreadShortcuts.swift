@@ -1,8 +1,8 @@
 import AppIntents
 
 /// App Shortcuts for Spotlight, Action button, and the Shortcuts app.
-/// Tool-marked intents (`.tool`) power Siri AI; these shortcuts keep the same actions
-/// discoverable when Siri AI prefers tools over classic App Shortcuts phrases.
+/// Tool-marked intents (`.tool`) power assistant AI; these shortcuts keep the same actions
+/// discoverable when the assistant prefers tools over classic App Shortcuts phrases.
 @available(iOS 27.3, *)
 struct BreakbreadShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -80,13 +80,13 @@ struct BreakbreadShortcuts: AppShortcutsProvider {
         )
 
         AppShortcut(
-            intent: MatchAppleCashPaymentsIntent(),
+            intent: MatchCashPaymentsIntent(),
             phrases: [
-                "Match Apple Cash in \(.applicationName)",
-                "Check Apple Cash payments in \(.applicationName)"
+                "Match cash payments in \(.applicationName)",
+                "Check payment deposits in \(.applicationName)"
             ],
             shortTitle: "Match Cash",
-            systemImageName: "apple.logo"
+            systemImageName: "banknote"
         )
     }
 }

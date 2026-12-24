@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// A person in a breakbread party, resolvable by Siri when adding people or assigning items.
+/// A person in a breakbread party, resolvable by the assistant when adding people or assigning items.
 struct PartyMemberEntity: AppEntity {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(
         name: "Person",
