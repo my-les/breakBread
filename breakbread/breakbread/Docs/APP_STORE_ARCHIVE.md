@@ -1,4 +1,4 @@
-# App Store archive checklist (2.2.0 / build 4)
+# App Store archive checklist (1.2 / build 4)
 
 Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
@@ -6,7 +6,7 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
 | Setting | Previous | New |
 | --- | --- | --- |
-| `MARKETING_VERSION` | `2.1.2` | `2.2.0` |
+| `MARKETING_VERSION` | `1.1.2` (live) | `1.2` (Prepare for Submission) |
 | `CURRENT_PROJECT_VERSION` | `3` | `4` |
 
 ## App icon
@@ -32,7 +32,7 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
    - Confirm **Sign in with Apple** is present.
    - Do **not** add FinanceKit until Apple grants the managed entitlement (see `Docs/IOS27_AI_SETUP.md`). Adding it early fails validation.
 3. **Product → Archive**, then **Distribute App → App Store Connect**.
-4. App Store Connect: create version **2.2.0**, upload build **4**, refresh screenshots if needed (PR mockups are reference only).
+4. App Store Connect: create / use version **1.2**, upload build **4**, refresh screenshots if needed (PR mockups are reference only).
 5. Export compliance: with `ITSAppUsesNonExemptEncryption = NO`, the “uses encryption” questionnaire should skip / answer no for custom crypto.
 6. TestFlight: smoke tonight / party / who pays / scan + even-split entry before submitting for review.
 

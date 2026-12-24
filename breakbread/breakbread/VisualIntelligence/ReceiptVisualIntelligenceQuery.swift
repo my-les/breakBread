@@ -59,10 +59,11 @@ struct ReceiptVisualIntelligenceQuery: IntentValueQuery {
     }
 
     private static func cgImage(from pixelBuffer: CVReadOnlyPixelBuffer) -> CGImage? {
-        // Apple sample: CIImage(cvPixelBuffer:) accepts the Visual Intelligence buffer.
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        let context = CIContext(options: nil)
-        return context.createCGImage(ciImage, from: ciImage.extent)
+        // Keep the underlying CVPixelBuffer alive while Core Image renders it.
+        pixelBuffer.withUnsafeBuffer { cvPixelBuffer in
+            let ciImage = CIImage(cvPixelBuffer: cvPixelBuffer)
+            return CIContext(options: nil).createCGImage(ciImage, from: ciImage.extent)
+        }
     }
 
     private static func quickParse(cgImage: CGImage) async throws -> OCRResult {
