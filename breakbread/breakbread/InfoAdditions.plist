@@ -3,7 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>BBBackground</string>
+		<key>UIImageName</key>
+		<string>launch</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
 	<key>GOOGLE_PLACES_API_KEY</key>
 	<string></string>
 	<key>BREAKBREAD_API_BASE_URL</key>

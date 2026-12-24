@@ -1,4 +1,4 @@
-# App Store archive checklist (1.2 / build 4)
+# App Store archive checklist (2.2 / build 5)
 
 Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
@@ -6,14 +6,17 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
 
 | Setting | Previous | New |
 | --- | --- | --- |
-| `MARKETING_VERSION` | `1.1.2` (live) | `1.2` (Prepare for Submission) |
-| `CURRENT_PROJECT_VERSION` | `3` | `4` |
+| `MARKETING_VERSION` | `2.1.2` (approved) | `2.2` |
+| `CURRENT_PROJECT_VERSION` | `4` | `5` |
 
-## App icon
+Apple rejected uploading `1.2` because a previously approved build already shipped `CFBundleShortVersionString = 2.1.2`. Marketing version must stay ≥ that lineage.
+
+## App icon + splash
 
 - Source: Myles’s Round 4 Icon #2 `icon-r4-creased-receipt.png` (stacked `break` / `bread.`, double rule, `TOTAL $162.60`, corner crease)
 - Installed: `Assets.xcassets/AppIcon.appiconset/` (all 46 iOS / Mac / watchOS slots)
 - Marketing / App Store slot: `icon-ios-1024x1024.png` — **1024×1024, RGB, no alpha** (PNG color type 2, no `tRNS`)
+- Splash: same 1024 PNG copied into `Assets.xcassets/launch.imageset/splash-icon.png` (SwiftUI `SplashScreen` + `UILaunchScreen` `UIImageName`)
 
 ## What this branch already has
 
@@ -32,7 +35,7 @@ Prepared on `cursor/social-dining-home-1490` for App Store Connect.
    - Confirm **Sign in with Apple** is present.
    - Do **not** add FinanceKit until Apple grants the managed entitlement (see `Docs/IOS27_AI_SETUP.md`). Adding it early fails validation.
 3. **Product → Archive**, then **Distribute App → App Store Connect**.
-4. App Store Connect: create / use version **1.2**, upload build **4**, refresh screenshots if needed (PR mockups are reference only).
+4. App Store Connect: create / use version **2.2**, upload build **5**, refresh screenshots if needed (PR mockups are reference only).
 5. Export compliance: with `ITSAppUsesNonExemptEncryption = NO`, the “uses encryption” questionnaire should skip / answer no for custom crypto.
 6. TestFlight: smoke tonight / party / who pays / scan + even-split entry before submitting for review.
 
