@@ -17,6 +17,15 @@ struct MainTabView: View {
                 }
             }
 
+            Tab("games", systemImage: "gamecontroller.fill", value: AppTab.games) {
+                NavigationStack(path: $router.gamesPath) {
+                    GamesHubView()
+                        .navigationDestination(for: Route.self) { route in
+                            routeView(route)
+                        }
+                }
+            }
+
             Tab("profile", systemImage: "person.fill", value: AppTab.profile) {
                 NavigationStack(path: $router.profilePath) {
                     ProfileView()
