@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 struct OpenSplitIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Split"
     static let description = IntentDescription(
@@ -19,6 +20,7 @@ struct OpenSplitIntent: OpenIntent {
     }
 }
 
+@available(iOS 27.3, *)
 struct OpenReceiptSplitIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Receipt Split"
     static let description = IntentDescription(

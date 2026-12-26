@@ -30,6 +30,10 @@ struct ItemAssignmentView: View {
                     ForEach(vm.lineItems) { item in
                         itemRow(item)
                     }
+
+                    GuestClaimShareRow()
+                        .padding(.horizontal, BBSpacing.lg)
+                        .padding(.top, BBSpacing.lg)
                 }
                 .padding(.top, BBSpacing.sm)
                 .padding(.bottom, BBSpacing.xl)

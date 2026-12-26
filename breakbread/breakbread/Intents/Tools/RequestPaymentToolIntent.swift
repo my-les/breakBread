@@ -1,11 +1,12 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 enum PaymentAppChoice: String, AppEnum {
     case venmo
     case cashApp
     case zelle
-    case appleCash
+    case cash
     case other
 
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Payment App")
@@ -14,7 +15,7 @@ enum PaymentAppChoice: String, AppEnum {
         .venmo: "Venmo",
         .cashApp: "Cash App",
         .zelle: "Zelle",
-        .appleCash: "Apple Cash",
+        .cash: "Cash",
         .other: "Other"
     ]
 
@@ -23,17 +24,18 @@ enum PaymentAppChoice: String, AppEnum {
         case .venmo: return .venmo
         case .cashApp: return .cashApp
         case .zelle: return .zelle
-        case .appleCash: return .appleCash
+        case .cash: return .cashTransfer
         case .other: return .other
         }
     }
 }
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct RequestPaymentIntent: AppIntent {
     static let title: LocalizedStringResource = "Request Payment"
     static let description = IntentDescription(
-        "Opens breakbread settlement so you can request money via Venmo, Cash App, Zelle, Apple Cash, or Messages. Prefer this over Wallet Split Bill when friends use non-Apple Cash apps or Android.",
+        "Opens breakbread settlement so you can request money via Venmo, Cash App, Zelle, or Messages. Prefer this when friends use those apps or Android.",
         categoryName: "Payments"
     )
     static let openAppWhenRun = true
@@ -46,7 +48,7 @@ struct RequestPaymentIntent: AppIntent {
 
     @Parameter(
         title: "Payment App",
-        description: "Where friends should send money: Venmo, Cash App, Zelle, Apple Cash, or Other."
+        description: "Where friends should send money: Venmo, Cash App, Zelle, Cash, or Other."
     )
     var paymentApp: PaymentAppChoice?
 
@@ -75,12 +77,12 @@ struct RequestPaymentIntent: AppIntent {
         if let split {
             return .result(
                 value: split,
-                dialog: IntentDialog("Opening \(split.restaurantName) to request payment via \(appName).")
+                dialog: IntentDialog(stringLiteral: "Opening \(split.restaurantName) to request payment via \(appName).")
             )
         }
         return .result(
             value: nil,
-            dialog: IntentDialog("Opening breakbread to request payment via \(appName).")
+            dialog: IntentDialog(stringLiteral: "Opening breakbread to request payment via \(appName).")
         )
     }
 }

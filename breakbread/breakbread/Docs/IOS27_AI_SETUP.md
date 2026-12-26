@@ -44,7 +44,17 @@ No extra entitlement. Requires Apple Intelligence enabled on device.
 
 ## FinanceKit (Apple Cash / Card matching)
 
-### Entitlement (required — Myles only)
+**Default (App Store builds): FinanceKit is not compiled or linked.**
+
+`FinanceKitSettlementService` wraps every `import FinanceKit` / API call in
+`#if BREAKBREAD_FINANCEKIT_ENABLED && canImport(FinanceKit)`. Leaving
+`BREAKBREAD_FINANCEKIT_ENABLED` **undefined** means the framework is absent from
+the binary (`otool -L` must not show `FinanceKit.framework`). That matters because
+with `IPHONEOS_DEPLOYMENT_TARGET >= 17.4`, a plain `canImport(FinanceKit)` still
+emits a **strong** `LC_LOAD_DYLIB` — and FinanceKit is missing on physical iPadOS,
+which crashes App Review’s automated launch.
+
+### Enabling after Apple grants the managed entitlement (Myles only)
 
 1. App must be **Finance** category (or meet Apple’s FinanceKit eligibility) in App Store Connect.
 2. Account Holder requests the managed entitlement: [Get Started with FinanceKit](https://developer.apple.com/financekit/)
@@ -58,10 +68,18 @@ No extra entitlement. Requires Apple Intelligence enabled on device.
 
 Confirm against Apple’s grant email / portal if the portal UI shows additional FinanceKit keys.
 
-5. `NSFinancialDataUsageDescription` is already in `InfoAdditions.plist`.
-6. Settings → **apple cash matching** exercises the gated flow.
+5. Add `BREAKBREAD_FINANCEKIT_ENABLED` to **Swift Active Compilation Conditions** (`SWIFT_ACTIVE_COMPILATION_CONDITIONS`) for Debug **and** Release in `breakbread.xcodeproj`.
+6. Restore the usage string in `InfoAdditions.plist` (removed while the flag is off):
 
-US (iOS 17.4+) / UK open banking (iOS 18.4+) per Apple’s docs. Without the entitlement, the UI shows unavailable and intents return a graceful message.
+```xml
+<key>NSFinancialDataUsageDescription</key>
+<string>breakbread reads Apple Cash and Apple Card transactions you choose to share so it can auto-mark friends as paid when their reimbursements arrive.</string>
+```
+
+7. Re-archive and confirm with `otool -L …/breakbread.app/breakbread | grep -i finance` that FinanceKit is present only after the flag is on — and only ship to devices that have the framework (or keep iPhone-only until iPad support is clear).
+8. Settings → **apple cash matching** exercises the gated flow.
+
+US (iOS 17.4+) / UK open banking (iOS 18.4+) per Apple’s docs. Without the flag + entitlement, the UI shows unavailable and intents return a graceful message.
 
 ## Secrets
 

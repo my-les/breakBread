@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 import SwiftUI
 
-/// Visual Intelligence / Siri entity representing a receipt that can start a breakbread split.
+/// Visual Intelligence entity representing a receipt that can start a breakbread split.
 struct ReceiptSplitEntity: AppEntity {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(
         name: "Receipt",

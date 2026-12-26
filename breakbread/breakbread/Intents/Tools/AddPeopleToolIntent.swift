@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct AddPeopleToSplitIntent: AppIntent {
     static let title: LocalizedStringResource = "Add People to Split"
@@ -14,10 +15,12 @@ struct AddPeopleToSplitIntent: AppIntent {
         title: "Names",
         description: "Comma-separated names of people to add, for example \"Alex, Jordan, Sam\"."
     )
-    var names: String = ""
+    var names: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Add \(\.$names) to the split")
+        Summary("Add \(\.$names) to the split") {
+            \.$names
+        }
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -40,7 +43,7 @@ struct AddPeopleToSplitIntent: AppIntent {
         }
 
         let list = parsed.joined(separator: ", ")
-        return .result(dialog: IntentDialog("Adding \(list) to your breakbread party."))
+        return .result(dialog: IntentDialog(stringLiteral: "Adding \(list) to your breakbread party."))
     }
 }
 

@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// A person in a breakbread party, resolvable by Siri when adding people or assigning items.
+/// A person in a breakbread party, resolvable by the assistant when adding people or assigning items.
 struct PartyMemberEntity: AppEntity {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(
         name: "Person",
@@ -19,12 +19,12 @@ struct PartyMemberEntity: AppEntity {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: subtitle,
+            subtitle: subtitleText.map { LocalizedStringResource(stringLiteral: $0) },
             image: .init(systemName: isCurrentUser ? "person.crop.circle.fill" : "person.crop.circle")
         )
     }
 
-    private var subtitle: String? {
+    private var subtitleText: String? {
         if let venmoUsername, !venmoUsername.isEmpty {
             return "@\(venmoUsername)"
         }

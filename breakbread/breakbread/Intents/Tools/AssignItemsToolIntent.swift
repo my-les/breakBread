@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct AssignItemsIntent: AppIntent {
     static let title: LocalizedStringResource = "Assign Split Items"
@@ -42,18 +43,18 @@ struct AssignItemsIntent: AppIntent {
         }
 
         if let split {
-            let dialog: IntentDialog
+            let message: String
             if let person {
-                dialog = IntentDialog("Opening \(split.restaurantName) so \(person.name) can claim items.")
+                message = "Opening \(split.restaurantName) so \(person.name) can claim items."
             } else {
-                dialog = IntentDialog("Opening \(split.restaurantName) to assign items.")
+                message = "Opening \(split.restaurantName) to assign items."
             }
-            return .result(value: split, dialog: dialog)
+            return .result(value: split, dialog: IntentDialog(stringLiteral: message))
         }
 
         return .result(
             value: nil,
-            dialog: IntentDialog("Opening breakbread to assign items.")
+            dialog: IntentDialog(stringLiteral: "Opening breakbread to assign items.")
         )
     }
 }

@@ -13,6 +13,9 @@ enum RequestMethod: String, CaseIterable, Identifiable {
     case zelle = "Zelle"
     case other = "Other"
 
+    /// App Intent bridge — keeps branded case names out of intent metadata files.
+    static var cashTransfer: RequestMethod { .appleCash }
+
     var id: String { rawValue }
 
     var icon: String {

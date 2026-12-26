@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 import SwiftUI
 
-/// A saved or in-progress bill split surfaced to Siri, Shortcuts, and snippets.
+/// A saved or in-progress bill split surfaced to App Intents, Shortcuts, and snippets.
 struct SplitEntity: AppEntity {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(
         name: "Split",

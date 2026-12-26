@@ -1,7 +1,7 @@
 import AppIntents
 import SwiftUI
 
-// Card snippets require the Siri AI Developer Preview APIs (iOS 27.3+ / Xcode 27.3+).
+// Card snippets require the assistant AI Developer Preview APIs (iOS 27.3+ / Xcode 27.3+).
 @available(iOS 27.3, *)
 extension SplitEntity: SnippetRepresentableEntity {
     static var snippet: some EntitySnippetContent<SplitEntity> {

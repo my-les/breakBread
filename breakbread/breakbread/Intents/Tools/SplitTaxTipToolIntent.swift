@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 
+@available(iOS 27.3, *)
 @AppIntent(.tool)
 struct SplitTaxAndTipIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Tax and Tip"
@@ -42,7 +43,7 @@ struct SplitTaxAndTipIntent: AppIntent {
             }
             return .result(
                 value: split,
-                dialog: IntentDialog("Opening breakbread to set tax and tip.")
+                dialog: IntentDialog(stringLiteral: "Opening breakbread to set tax and tip.")
             )
         }
 
@@ -65,7 +66,7 @@ struct SplitTaxAndTipIntent: AppIntent {
                 }
                 return .result(
                     value: updated,
-                    dialog: IntentDialog(dialogMessage(for: updated, tipPercent: tipPercent, taxAmount: taxAmount))
+                    dialog: IntentDialog(stringLiteral: dialogMessage(for: updated, tipPercent: tipPercent, taxAmount: taxAmount))
                 )
             }
         }
@@ -80,7 +81,7 @@ struct SplitTaxAndTipIntent: AppIntent {
 
         return .result(
             value: split,
-            dialog: IntentDialog("Opening breakbread to apply tax and tip.")
+            dialog: IntentDialog(stringLiteral: "Opening breakbread to apply tax and tip.")
         )
     }
 

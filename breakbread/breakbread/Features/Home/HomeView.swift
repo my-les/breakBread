@@ -17,6 +17,7 @@ struct HomeView: View {
                 header
                 savedPartiesSection
                 quickStartSection
+                featuredGamesSection
                 recentSplitsSection
             }
             .padding(.horizontal, BBSpacing.lg)
@@ -187,10 +188,6 @@ struct HomeView: View {
                     splitVM.currentStep = .quickTip
                     showingSplitFlow = true
                 }
-
-                quickAction(icon: "gamecontroller.fill", label: "games") {
-                    router.push(.gamesHub)
-                }
             }
         }
     }
@@ -210,6 +207,88 @@ struct HomeView: View {
             .background(BBColor.cardSurface)
             .clipShape(RoundedRectangle(cornerRadius: BBRadius.lg))
         }
+    }
+
+    // MARK: - Featured Games
+
+    private var featuredGamesSection: some View {
+        VStack(alignment: .leading, spacing: BBSpacing.md) {
+            HStack {
+                Text("games")
+                    .font(BBFont.captionBold)
+                    .foregroundStyle(BBColor.secondaryText)
+                    .tracking(1)
+                Spacer()
+                Button("see all") {
+                    HapticManager.tap()
+                    router.push(.gamesHub)
+                }
+                .font(BBFont.caption)
+                .foregroundStyle(BBColor.secondaryText)
+            }
+
+            VStack(spacing: BBSpacing.sm) {
+                featuredGameCard(
+                    icon: "person.3.sequence.fill",
+                    title: "random payer",
+                    subtitle: "who's covering tonight",
+                    route: .randomPayer
+                )
+                featuredGameCard(
+                    icon: "questionmark.bubble.fill",
+                    title: "guess the bill",
+                    subtitle: "closest guess wins",
+                    route: .guessTheBill
+                )
+                featuredGameCard(
+                    icon: "clock.badge.exclamationmark.fill",
+                    title: "late penalty",
+                    subtitle: "late to dinner pays",
+                    route: .latePenalty
+                )
+            }
+        }
+    }
+
+    private func featuredGameCard(
+        icon: String,
+        title: String,
+        subtitle: String,
+        route: Route
+    ) -> some View {
+        Button {
+            HapticManager.tap()
+            Analytics.shared.track(.gamePlayed(name: title))
+            router.push(route)
+        } label: {
+            HStack(spacing: BBSpacing.md) {
+                Image(systemName: icon)
+                    .font(.system(size: 22))
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(BBColor.primaryText)
+                    .background(BBColor.background)
+                    .clipShape(RoundedRectangle(cornerRadius: BBRadius.sm))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(BBFont.bodyBold)
+                        .foregroundStyle(BBColor.primaryText)
+                    Text(subtitle)
+                        .font(BBFont.caption)
+                        .foregroundStyle(BBColor.secondaryText)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(BBColor.secondaryText)
+            }
+            .padding(BBSpacing.md)
+            .background(BBColor.cardSurface)
+            .clipShape(RoundedRectangle(cornerRadius: BBRadius.lg))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Recent Splits
