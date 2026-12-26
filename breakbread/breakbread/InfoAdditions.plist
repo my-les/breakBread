@@ -25,8 +25,7 @@
 	<string>breakbread uses your camera to scan receipts.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>breakbread needs photo access to upload receipt images.</string>
-	<key>NSFinancialDataUsageDescription</key>
-	<string>breakbread reads Apple Cash and Apple Card transactions you choose to share so it can auto-mark friends as paid when their reimbursements arrive.</string>
+	<!-- NSFinancialDataUsageDescription: add only when BREAKBREAD_FINANCEKIT_ENABLED is on (Docs/IOS27_AI_SETUP.md) -->
 	<key>OPENAI_API_KEY</key>
 	<string></string>
 	<key>ANTHROPIC_API_KEY</key>
